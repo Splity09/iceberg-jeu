@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Iceberg</title>
+<meta name="description" content="Garde ta tour de doudous debout ! / Keep your plushie tower standing!"><meta property="og:title" content="Iceberg"><meta property="og:description" content="Garde ta tour de doudous debout ! / Keep your plushie tower standing!"><meta property="og:image" content="https://splity09.github.io/iceberg-jeu/iceberg.jpg"><meta property="og:url" content="https://splity09.github.io/iceberg-jeu/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icone.png">
+<style>body{margin:0;background:#3f6fcb;color:#fffaf0;font:19px/1.5 system-ui,sans-serif;text-align:center}main{max-width:680px;margin:0 auto;padding:22px 20px 60px}img{display:block;width:100%;border-radius:24px;box-shadow:0 14px 40px rgba(8,24,66,.45)}h1{font-size:30px;line-height:1.2;margin:28px 0 6px;text-wrap:balance}p{margin:8px 0}a.bt{display:inline-block;margin:10px 6px;padding:15px 30px;border-radius:99px;background:#d9322a;color:#fffaf0;font-weight:700;text-decoration:none;box-shadow:0 6px 0 #97201a}footer{margin-top:44px;font-size:15px}footer a{color:#fffaf0;margin:0 10px}</style></head>
+<body><main><img src="iceberg.jpg" alt="Iceberg">
+<h1 data-en="Keep your plushie tower standing!">Garde ta tour de doudous debout !</h1>
+<p data-en="Got a challenge code? Install the game, tap Duel, then “Enter a code”.">Tu as reçu un code de défi ? Installe le jeu, touche Duel, puis « Entrer un code ».</p>
+<p id="liens"></p>
+<footer><a href="assistance.html" data-en="Support">Assistance</a><a href="confidentialite.html" data-en="Privacy">Confidentialité</a></footer></main>
+<script>
+// Le jour où l'app est en vente chez Apple : APPLE = '6850650792'. Le jour de la production Google : GOOGLE = true.
+var APPLE = '', GOOGLE = false, fr = /^fr/i.test(navigator.language || ''), ios = /iPhone|iPad|iPod/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
+if (!fr) { document.documentElement.lang = 'en'; document.querySelectorAll('[data-en]').forEach(function (n) { n.textContent = n.getAttribute('data-en'); }); }
+var L = []; if (!ios && GOOGLE) L.push(['Google Play', 'https://play.google.com/store/apps/details?id=app.icebergjeu']); if (!android && APPLE) L.push(['App Store', 'https://apps.apple.com/app/id' + APPLE]);
+if (!L.length) document.getElementById('liens').textContent = fr ? 'Bientôt disponible !' : 'Coming soon!';
+L.forEach(function (x) { var a = document.createElement('a'); a.className = 'bt'; a.href = x[1]; a.textContent = x[0]; document.getElementById('liens').append(a); });
+</script></body></html>
