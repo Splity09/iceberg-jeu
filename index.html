@@ -5,6 +5,7 @@
 <style>body{margin:0;background:#3f6fcb;color:#fffaf0;font:19px/1.5 system-ui,sans-serif;text-align:center}main{max-width:680px;margin:0 auto;padding:22px 20px 60px}img{display:block;width:100%;border-radius:24px;box-shadow:0 14px 40px rgba(8,24,66,.45)}h1{font-size:30px;line-height:1.2;margin:28px 0 6px;text-wrap:balance}p{margin:8px 0}a.bt{display:inline-block;margin:10px 6px;padding:15px 30px;border-radius:99px;background:#d9322a;color:#fffaf0;font-weight:700;text-decoration:none;box-shadow:0 6px 0 #97201a}footer{margin-top:44px;font-size:15px}footer a{color:#fffaf0;margin:0 10px}</style></head>
 <body><main><img src="iceberg.jpg" alt="Iceberg">
 <h1 data-en="Keep your plushie tower standing!">Garde ta tour de doudous debout !</h1>
+<p id="defi" hidden><b style="display:block;font-size:84px;line-height:1;color:#ffd84a"></b><a class="bt" data-en="I can beat that!">Je fais mieux !</a></p>
 <p data-en="Got a challenge code? Install the game, tap Duel, then “Enter a code”.">Tu as reçu un code de défi ? Installe le jeu, touche Duel, puis « Entrer un code ».</p>
 <p id="liens"></p>
 <footer><a href="assistance.html" data-en="Support">Assistance</a><a href="confidentialite.html" data-en="Privacy">Confidentialité</a></footer></main>
@@ -15,4 +16,6 @@ if (!fr) { document.documentElement.lang = 'en'; document.querySelectorAll('[dat
 var L = []; if (!ios && GOOGLE) L.push(['Google Play', 'https://play.google.com/store/apps/details?id=app.icebergjeu']); if (!android && APPLE) L.push(['App Store', 'https://apps.apple.com/app/id' + APPLE]);
 if (!L.length) document.getElementById('liens').textContent = fr ? 'Bientôt disponible !' : 'Coming soon!';
 L.forEach(function (x) { var a = document.createElement('a'); a.className = 'bt'; a.href = x[1]; a.textContent = x[0]; document.getElementById('liens').append(a); });
+// Un défi : le score à battre en grand, et un seul bouton qui ouvre le jeu sur la même tour (le code contient le score, voir jeu/src/code.js).
+var A = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', d = (/[?&]d=([0-9A-Z]{5}-[0-9A-Z]{5})/i.exec(location.search) || [])[1]; if (d) { d = d.toUpperCase(); var q = d.replace('-', ''), n = A.indexOf(q[7]) * 32 + A.indexOf(q[8]), z = document.getElementById('defi'); z.hidden = false; z.firstChild.textContent = n; z.lastChild.href = 'iceberg://d/' + d; }
 </script></body></html>
