@@ -6,7 +6,7 @@
 <body><main><img src="iceberg.jpg" alt="Iceberg">
 <h1 data-t="0">Garde ta tour de doudous debout !</h1>
 <p id="defi" hidden><b style="display:block;font-size:84px;line-height:1;color:#ffd84a"></b><a class="bt" data-t="1">Je fais mieux !</a></p>
-<p data-t="2">Tu as reçu un code de défi ? Installe le jeu, touche Duel, puis « Entrer un code ».</p>
+<p data-t="2">Tu as reçu un code de défi ? Installe le jeu, touche « Amis » (iPhone) ou « Duel » (Android), puis « Entrer un code ».</p>
 <p id="liens"></p>
 <footer><a href="assistance.html" data-t="3">Assistance</a><a href="confidentialite.html" data-t="4">Confidentialité</a></footer></main>
 <script>
@@ -14,11 +14,11 @@
 var APPLE = '', GOOGLE = false, ios = /iPhone|iPad|iPod/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
 // Les mots des boutons cités sont ceux du jeu (jeu/src/langues).
 var M = {
-  en: ['Keep your plushie tower standing!', 'I can beat that!', 'Got a challenge code? Install the game, tap Duel, then “Enter a code”.', 'Support', 'Privacy', 'Coming soon!'],
-  es: ['¡Que no se caiga tu torre de peluches!', '¡Yo llego más alto!', '¿Te han enviado un código? Instala el juego, toca Duelo y luego “Escribir código”.', 'Ayuda', 'Privacidad', '¡Muy pronto!'],
-  pt: ['Não deixe sua torre de pelúcias cair!', 'Eu subo mais alto!', 'Recebeu um código? Instale o jogo, toque em Duelo e depois em “Digitar um código”.', 'Ajuda', 'Privacidade', 'Em breve!'],
-  it: ['Tieni in piedi la tua torre di peluche!', 'Io salgo più in alto!', 'Hai ricevuto un codice? Installa il gioco, tocca Duello e poi «Hai un codice?».', 'Assistenza', 'Privacy', 'In arrivo!'],
-  de: ['Lass deinen Plüschturm nicht kippen!', 'Ich schaffe mehr!', 'Du hast einen Code bekommen? Installiere das Spiel, tippe auf Duell und dann auf „Code eingeben“.', 'Hilfe', 'Datenschutz', 'Bald verfügbar!']
+  en: ['Keep your plushie tower standing!', 'I can beat that!', 'Got a challenge code? Install the game, tap “Friends” (iPhone) or “Duel” (Android), then “Enter a code”.', 'Support', 'Privacy', 'Coming soon!'],
+  es: ['¡Que no se caiga tu torre de peluches!', '¡Yo puedo más!', '¿Te han enviado un código? Instala el juego, toca “Amigos” (iPhone) o “Duelo” (Android) y luego “Escribir código”.', 'Ayuda', 'Privacidad', '¡Muy pronto!'],
+  pt: ['Não deixe sua torre de pelúcias cair!', 'Eu faço mais!', 'Recebeu um código? Instale o jogo, toque em “Amigos” (iPhone) ou “Duelo” (Android) e depois em “Digitar um código”.', 'Ajuda', 'Privacidade', 'Em breve!'],
+  it: ['Tieni in piedi la tua torre di peluche!', 'Io faccio di meglio!', 'Hai ricevuto un codice? Installa il gioco, tocca «Amici» (iPhone) o «Duello» (Android) e poi «Hai un codice?».', 'Assistenza', 'Privacy', 'In arrivo!'],
+  de: ['Lass deinen Plüschturm nicht kippen!', 'Ich schaffe mehr!', 'Du hast einen Code bekommen? Installiere das Spiel, tippe auf „Freunde“ (iPhone) oder „Duell“ (Android) und dann auf „Code eingeben“.', 'Hilfe', 'Datenschutz', 'Bald verfügbar!']
 }, lg = (navigator.language || 'en').slice(0, 2).toLowerCase(), mots = lg === 'fr' ? null : M[lg] || M.en;
 if (mots) { document.documentElement.lang = M[lg] ? lg : 'en'; document.querySelectorAll('[data-t]').forEach(function (n) { n.textContent = mots[n.getAttribute('data-t')]; }); }
 var L = []; if (!ios && GOOGLE) L.push(['Google Play', 'https://play.google.com/store/apps/details?id=app.icebergjeu']); if (!android && APPLE) L.push(['App Store', 'https://apps.apple.com/app/id' + APPLE]);
