@@ -1,0 +1,1 @@
+onmessage = async ({ data: { n, u } }) => { try { const r = await fetch(u); if (!r.ok) throw 0; const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'premultiply' }); postMessage({ n, im }, [im]); } catch { postMessage({ n }); } };

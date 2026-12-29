@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Iceberg</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#3f6fcb">
+<meta name="description" content="Garde ta tour de doudous debout ! / Keep your plushie tower standing!">
+<meta property="og:title" content="Iceberg"><meta property="og:image" content="https://splity09.github.io/iceberg-jeu/iceberg.jpg">
+<script>// La bannière App Store de Safari, avec le code du défi : la même que sur la page d'accueil.
+var D = ((/[?&]d=([0-9A-Z]{5}-[0-9A-Z]{5})/i.exec(location.search) || [])[1] || '').toUpperCase(), B = document.createElement('meta'); B.name = 'apple-itunes-app'; B.content = 'app-id=6850650792' + (D ? ', app-argument=iceberg://d/' + D : ''); document.head.append(B);</script>
+<link rel="icon" href="../../icone.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="amis.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="fond"></canvas>
+  <div id="derriere"></div>
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+  <div id="ui"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="chargement"><div class="rond"></div></div>
+</div>
+<script>
+// Le magasin où trouver le jeu complet dans le pays du visiteur ; vide tant qu'il n'y est pas en vente. L'heure dans la demande : sans elle, la réponse d'Apple resterait un jour en mémoire.
+window.ICEBERG_DEFI = { magasin: '' };
+(function () {
+  var APPLE = '6850650792', GOOGLE = false, android = /Android/.test(navigator.userAgent), l = navigator.language || 'en', pays = ((/-([A-Z]{2})\b/i.exec(l) || [])[1] || { fr: 'fr', de: 'de', es: 'es', it: 'it', pt: 'br' }[l.slice(0, 2)] || 'us').toLowerCase();
+  if (android) { if (GOOGLE) window.ICEBERG_DEFI.magasin = 'https://play.google.com/store/apps/details?id=app.icebergjeu'; return; }
+  fetch('https://itunes.apple.com/lookup?id=' + APPLE + '&country=' + pays + '&t=' + Math.floor(Date.now() / 36e5)).then(function (r) { return r.json(); }).then(function (r) { if (r.resultCount) window.ICEBERG_DEFI.magasin = 'https://apps.apple.com/app/id' + APPLE; }).catch(function () {});
+})();
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
