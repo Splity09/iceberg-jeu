@@ -7,39 +7,45 @@ import { S } from './donnees.js';
 import { I } from './icones.js';
 import { nouvelleGraine } from './code.js';
 import { doigts } from './doigts.js';
-import { T } from './textes.js';
+import { T, langue } from './textes.js';
+import * as Portail from './portail.js';
 
 export let F = null;             // le match en cours
 let app, ui, haut = null, reserve = null, couronne = null; image('ui/ic_couronne.webp').then((i) => { couronne = i; }).catch(() => {});
 const $ = (q, r = ui) => r.querySelector(q), rien = () => {};
 
-export function ouvrir({ scene, fond, troupe, charger, quitter }) {
+export function ouvrir({ scene, fond, troupe, charger, quitter, passer = null }) {
   app = document.querySelector('#app'); ui = document.querySelector('#ui'); ui.innerHTML = document.querySelector('#derriere').innerHTML = ''; app.className = 'face';
   haut = reserve?.every((c) => !c.gl2d?.perdu) ? reserve : ['fond', 'scene'].map((c) => { const k = document.createElement('canvas'); k.className = `duHaut ${c}`; return k; }); reserve = haut; for (const k of haut) document.querySelector('#vignette').before(k);
-  const fond2 = new Fond(haut[0]), scene2 = new Scene(haut[1], fond2); for (const s of [scene, scene2]) { s.vueH = 12; s.niveauEau = .80; s.mesurer(); }
-  for (const c of ['plans', 'a', 'id', 'monde', 'im', 'om', 'brut', 'rangs', 'rubans', 's', 'qualite']) fond2[c] = fond[c]; scene2.pair = !scene.pair;
+  const fond2 = new Fond(haut[0]), scene2 = new Scene(haut[1], fond2); 
+  for (const c of ['plans', 'a', 'id', 'monde', 'im', 'om', 'brut', 'rangs', 'rubans', 's', 'qualite']) fond2[c] = fond[c]; scene2.pair = !scene.pair; fond.duo = fond2.duo = true;
   Object.assign(scene2, { banquise: scene.banquise, amb: scene.amb, idCarte: scene.idCarte, ambiants: [] });
-  F = { cotes: [scene, scene2].map((s, k) => ({ k, scene: s, fond: k ? fond2 : fond, P: null, victoires: 0, pret: false, O: null })), manche: 0, boules: [], averse: [], pause: false, etape: 'attente', t: 0, troupe, quitter }; chaufferSur(scene2.g, troupe.flatMap((L, r) => L.map((x) => [r, x])));
+  F = { cotes: [scene, scene2].map((s, k) => ({ k, scene: s, fond: k ? fond2 : fond, P: null, victoires: 0, pret: false, O: null })), manche: 0, boules: [], averse: [], pause: false, etape: 'attente', t: 0, troupe, quitter, passer }; ajuster(); chaufferSur(scene2.g, troupe.flatMap((L, r) => L.map((x) => [r, x])));
   for (const c of F.cotes) c.O = { main: rien, guider: rien, score: rien, vignette: rien, palier: rien, record: rien, libre: rien, garder: rien, finir: rien, charger, perdu: () => perdre(c), pret: () => pret(c), boule: () => lancerBoule(c) };
-  ui.innerHTML = `<div class="duo"><div class="cote sommet"><div class="manches"></div></div><div class="cote pied"><div class="manches"></div></div><div class="couture"><button class="rondBt" data-f="pause" aria-label="Pause">${I.pause}</button></div></div>`;
-  F.dom = [$('.cote.pied'), $('.cote.sommet')]; $('.duo').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; Son.jouer('touche'); Son.vibrer(0); ({ pause: arreter, reprendre, rejouer: revanche, sortir: () => F.quitter() })[b.dataset.f](); });
+  ui.innerHTML = `<div class="duo"><div class="cote sommet"><div class="manches"></div></div><div class="cote pied"><div class="manches"></div></div><div class="couture"><button class="rondBt" data-f="pause" aria-label="${T.pause}">${I.pause}</button></div></div>`;
+  F.dom = [$('.cote.pied'), $('.cote.sommet')]; $('.duo').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; Son.jouer('touche'); Son.vibrer(0); ({ pause: arreter, reprendre, rejouer: () => { if (!Portail.videos()) return revanche(); if (!Portail.occupe()) Portail.entracte(() => Son.suspendre(true), () => Son.suspendre(document.hidden)).then(() => { if (F?.etape === 'fini') revanche(); }); }, sortir: () => F.quitter(), passer: () => F.passer() })[b.dataset.f](); });
   F.cotes.forEach((c, k) => brancher(c, k ? haut[1] : scene.c)); compter(); manche(); Son.relancer(S.carte); Son.musique(S.carte);
 }
+export function ajuster() {
+  if (!F) return; F.large = Portail.actif && app.clientWidth > app.clientHeight; app.classList.toggle('large', F.large); for (const { scene: s } of F.cotes) { if (F.large) { delete s.vueH; delete s.niveauEau; } else { s.vueH = 12; s.niveauEau = .80; } s.mesurer(); }
+}
+const touches = (k) => (k ? [langue === 'fr' ? 'Q' : 'A', 'D'] : ['←', '→']).map((t) => `<kbd>${t}</kbd>`).join('');
+const passer = (de, l, x, y) => (F.large ? [x + (de ? -l : l), y] : [l - x, -y]);
 export function fermer(scene) {
-  if (!F) return; F.debrancher?.forEach((f) => f()); F = null; app.classList.remove('face'); haut?.forEach((c) => { c.gl2d?.liberer(); c.width = c.height = 1; c.remove(); }); haut = null; delete scene.vueH; delete scene.niveauEau; scene.mesurer(); Son.etouffer(0);
+  if (!F) return; F.debrancher?.forEach((f) => f()); F.cotes[0].fond.duo = false; F = null; app.classList.remove('face', 'large'); haut?.forEach((c) => { c.gl2d?.liberer(); c.width = c.height = 1; c.remove(); }); haut = null; delete scene.vueH; delete scene.niveauEau; scene.mesurer(); Son.etouffer(0);
 }
 function brancher(c, toile) {
-  const sens = c.k ? -1 : 1, r = toile.getBoundingClientRect(), ech = r.width / Math.max(1, toile.clientWidth) || 1; const D1 = doigts(); c.O.ecart = () => D1.ecart() * sens / ech; const L = F.debrancher || (F.debrancher = []), sur = (o, t, f) => { o.addEventListener(t, f); L.push(() => o.removeEventListener(t, f)); };
+  const sens = () => (c.k && !F?.large ? -1 : 1), r = toile.getBoundingClientRect(), ech = r.width / Math.max(1, toile.clientWidth) || 1; const D1 = doigts(); c.O.ecart = () => D1.ecart() * sens() / ech; const L = F.debrancher || (F.debrancher = []), sur = (o, t, f) => { o.addEventListener(t, f); L.push(() => o.removeEventListener(t, f)); };
   sur(toile, 'pointerdown', (e) => { if (e.button > 0 || !F) return; D1.poser(e.pointerId, e.clientX); if (F.pause) return; Son.reveiller(); try { toile.setPointerCapture(e.pointerId); } catch {} if (F.etape === 'attente') pret(c); else if (F.etape === 'chute' && F.t > 2.7) F.t = Math.max(F.t, 3.31); });      // dès que la boule finale est posée, un appui passe à la suite
-  sur(toile, 'pointermove', (e) => { const d = D1.bouger(e.pointerId, e.clientX, e.timeStamp) * sens / ech; if (!d || !F || F.pause) return; if (c.P.attend) { c.essai = borne((c.essai || 0) + d / (c.scene.s * c.scene.cam.z), -2.6, 2.6); c.P.tour.cible = c.essai; return; } J.dans(c, () => J.glisser(d)); });
+  sur(toile, 'pointermove', (e) => { const d = D1.bouger(e.pointerId, e.clientX, e.timeStamp) * sens() / ech; if (!d || !F || F.pause) return; if (c.P.attend) { c.essai = borne((c.essai || 0) + d / (c.scene.s * c.scene.cam.z), -2.6, 2.6); c.P.tour.cible = c.essai; return; } J.dans(c, () => J.glisser(d)); });
   const leve = (e) => D1.lever(e.pointerId); sur(toile, 'pointerup', leve); sur(toile, 'pointercancel', leve);
-  const T = c.k ? { d: -1, a: 1, q: 1 } : { ArrowLeft: -1, ArrowRight: 1 }, on = new Set(), dire = () => { let s = 0; for (const t of on) s += T[t]; J.dans(c, () => { c.P.touche = borne(s, -1, 1); }); if (s && F.etape === 'attente') pret(c); };
-  sur(window, 'keydown', (e) => { if (T[e.key] && !e.repeat && F) { e.preventDefault(); on.add(e.key); dire(); } }); sur(window, 'keyup', (e) => { if (on.delete(e.key) && F) dire(); });
+  const T = c.k ? { d: 1, a: -1, q: -1 } : { ArrowLeft: -1, ArrowRight: 1 }, cle = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key), on = new Set(), dire = () => { let s = 0; for (const t of on) s += T[t]; s *= sens(); J.dans(c, () => { c.P.touche = borne(s, -1, 1); }); if (s && F.etape === 'attente') pret(c); };
+  sur(window, 'keydown', (e) => { const t = cle(e); if (T[t] && F) { e.preventDefault(); if (e.repeat) return; Son.reveiller(); on.add(t); dire(); } }); sur(window, 'keyup', (e) => { if (on.delete(cle(e)) && F) dire(); }); sur(window, 'blur', () => { on.clear(); if (F) dire(); });
 }
 
 function manche() {
   const graine = nouvelleGraine(), cran = Math.min(2, F.manche); F.boules = F.averse = []; F.etape = F.manche ? 'reprise' : 'attente'; F.t = 0; Son.cran(cran); Son.fete(0, .1); Son.etouffer(0);
-  for (const c of F.cotes) { c.pret = false; c.essai = 0; c.neige = 0; c.gagne = false; c.plop = null; J.dans(c, () => J.lancer('face', { graine, troupe: c.k ? F.troupe.map((x) => [...x].reverse()) : F.troupe, cran })); if (!F.manche) c.dom = F.dom[c.k]; $('.glisse', F.dom[c.k])?.remove(); if (!F.manche) F.dom[c.k].insertAdjacentHTML('beforeend', `<div class="glisse"><i></i>${I.geste}</div>`); }
+  for (const c of F.cotes) { c.pret = false; c.essai = 0; c.neige = 0; c.gagne = false; c.plop = null; J.dans(c, () => J.lancer('face', { graine, troupe: c.k ? F.troupe.map((x) => [...x].reverse()) : F.troupe, cran })); if (!F.manche) c.dom = F.dom[c.k]; $('.glisse', F.dom[c.k])?.remove(); if (!F.manche) F.dom[c.k].insertAdjacentHTML('beforeend', F.large ? `<div class="glisse touches">${touches(c.k)}</div>` : `<div class="glisse"><i></i>${I.geste}</div>`); }
 }
 function pret(c) {
   if (c.pret || F.etape !== 'attente') return; c.pret = true; $('.glisse', F.dom[c.k])?.remove(); const m = c.P.tour, s = m.sommet(), e = c.scene.etatDe(m.L.at(-1).id); e.joie = 2; e.ola = 1.2; e.sv += 9; Son.voix(m.L.at(-1).rang, { v: .6 }); Son.jouer('point', { v: .9, r: c.k ? 1.26 : 1 }); Son.vibrer(1); c.scene.pluie(6, s.x, s.y + .6);
@@ -51,9 +57,9 @@ function perdre(c) {
   setTimeout(() => { if (!F || !g.gagne) return; g.scene.confettis(); Son.jouer('record', { v: .9 }); Son.voix(4, { v: .5, delai: .25 }); }, 420);
 }
 function finMatch() {
-  F.etape = 'fini'; F.t = 0; const g = F.cotes.find((c) => c.gagne); if (g) g.matchs = (g.matchs || 0) + 1; compter(-1, true); $('.couture').innerHTML = `<button class="rondBt grand" data-f="rejouer" aria-label="${T.rejouer}">${I.rejouer}</button><button class="rondBt" data-f="sortir" aria-label="${T.accueil}">${I.maison}</button>`; $('.couture').classList.add('ouverte'); Son.cran(0); Son.relancer(S.carte);
+  F.etape = 'fini'; F.t = 0; const g = F.cotes.find((c) => c.gagne); if (g) g.matchs = (g.matchs || 0) + 1; compter(-1, true); $('.couture').innerHTML = `${F.passer ? `<button class="rondBt" data-f="passer" aria-label="${T.passer}">${I.partage}</button>` : ''}<button class="rondBt grand" data-f="rejouer" aria-label="${T.rejouer}">${I.rejouer}</button><button class="rondBt" data-f="sortir" aria-label="${T.accueil}">${I.maison}</button>`; $('.couture').classList.add('ouverte'); Son.cran(0); Son.relancer(S.carte);
 }
-const coudre = () => { $('.couture').classList.remove('ouverte'); $('.couture').innerHTML = `<button class="rondBt" data-f="pause" aria-label="Pause">${I.pause}</button>`; };
+const coudre = () => { $('.couture').classList.remove('ouverte'); $('.couture').innerHTML = `<button class="rondBt" data-f="pause" aria-label="${T.pause}">${I.pause}</button>`; };
 function revanche() { coudre(); F.manche = 0; for (const c of F.cotes) c.victoires = 0; compter(); Son.relancer(S.carte, true); manche(); for (const c of F.cotes) pret(c); }
 function compter(neuf = -1, fin = false) { const total = F.cotes.reduce((n, c) => n + (c.matchs || 0), 0); F.cotes.forEach((c, k) => { $('.manches', F.dom[k]).innerHTML = Array.from({ length: FACE.manches }, (_, i) => I.etoile.replace('"et"', `"et ${i < c.victoires ? '' : 'non'} ${k === neuf && i === c.victoires - 1 ? 'neuf' : ''}"`)).join('') + (fin && total > 1 ? `<b class="matchs">${I.couronne}${c.matchs || 0}</b>` : ''); }); }
 export function arreter() { if (!F || F.pause || F.etape === 'fini') return; F.pause = true; Son.etouffer(.8); $('.couture').classList.add('ouverte'); $('.couture').innerHTML = `<button class="rondBt grand" data-f="reprendre" aria-label="${T.reprendre}">${I.jouer || I.fleche}</button><button class="rondBt" data-f="sortir" aria-label="${T.accueil}">${I.maison}</button>`; }
@@ -70,12 +76,12 @@ function boules(dt) {
     if (!b.parti) { b.parti = true; Son.jouer('zip', { v: .9 }); Son.vibrer(1); }
     const o = F.cotes[b.vers], c = F.cotes[1 - b.vers], sc = o.scene, l = sc.l, k = b.t / FACE.vol, m = o.P.tour, vivant = m.etat !== 'perdu', som = vivant ? m.sommet() : { x: b.x, y: b.haut ?? 2 }; b.haut = b.haut === undefined ? som.y : b.haut + (som.y - b.haut) * Math.min(1, dt * 5);      // un doudou se pose pendant le vol : elle vise le nouveau sommet en douceur
     if (vivant && k < FACE.vise) b.x += (som.x - b.x) * Math.min(1, dt * 12);
-    const a = ecran(sc, b.x, b.haut - .5), xa = l - a.x, ua = -a.y, v = Math.min(k, 1.7), mi = (b.x0 + xa) / 2, arc = b.cote * Math.min(FACE.courbe * sc.s, Math.max(0, (b.cote > 0 ? l - mi : mi) - sc.s));
-    b.px = b.x0 + (xa - b.x0) * v + arc * Math.sin(Math.min(1, k) * Math.PI); b.pu = b.u0 + (ua - b.u0) * v; b.e = 1 + Math.sin(Math.min(1, k) * Math.PI) * .75; if (k > 1) b.e = Math.max(.25, 1 - (k - 1) * 1.1); b.trace.unshift([b.px, b.pu, b.e]); if (b.trace.length > 14) b.trace.pop();
+    const a = ecran(sc, b.x, b.haut - .5), [xa, ua] = passer(b.vers, l, a.x, a.y), v = Math.min(k, 1.7), mi = (b.x0 + xa) / 2, saute = Math.sin(Math.min(1, k) * Math.PI), arc = F.large ? 0 : b.cote * Math.min(FACE.courbe * sc.s, Math.max(0, (b.cote > 0 ? l - mi : mi) - sc.s));
+    b.px = b.x0 + (xa - b.x0) * v + arc * saute; b.pu = b.u0 + (ua - b.u0) * v - (F.large ? Math.max(sc.s * .6, Math.min(FACE.courbe * 2 * sc.s, Math.min(b.u0, ua) - sc.s)) * saute : 0); b.e = 1 + saute * .75; if (k > 1) b.e = Math.max(.25, 1 - (k - 1) * 1.1); b.trace.unshift([b.px, b.pu, b.e]); if (b.trace.length > 14) b.trace.pop();
     if (k > FACE.vise && !b.vu && vivant) { b.vu = true; const q = sc.etatDe(m.L.at(-1).id); q.peur = Math.max(q.peur, .7); q.sv += 4; Son.jouer('ola2', { v: .5, r: .8 }); }
     if (k >= 1 && !b.arrive) {
       b.arrive = true; if (!vivant || o.gagne) continue; const d = som.x - b.x;
-      if (Math.abs(d) < FACE.large) { b.fini = true; const s = Math.sign(arc * Math.PI - (xa - b.x0)) || b.cote; m.frapper(s); o.neige = 3.2; sc.secousse = .16; sc.flocons(som.x, som.y - .3, 16, 1.7); sc.part({ k: 'onde', x: som.x, y: som.y - .5, r: .5, r2: 3, vie: .45, coul: '#ffffff' }); const L = m.L.slice(-7); for (const q of L) sc.etatDe(q.id).peur = .8; Son.jouer('neige', { v: 1 }); Son.jouer('rate', { v: 1 }); Son.jouer('eclat', { v: .5, r: .8 }); Son.voix(m.L.at(-1).rang, { v: .55, r: .75 }); Son.vibrer(2); const f = c.P.tour.etat !== 'perdu' && c.P.tour.L.slice(-6); if (f) for (const q of f) c.scene.etatDe(q.id).joie = 1.2; }
+      if (Math.abs(d) < FACE.large) { b.fini = true; const s = F.large ? (b.vers ? -1 : 1) : Math.sign(arc * Math.PI - (xa - b.x0)) || b.cote; m.frapper(s); o.neige = 3.2; sc.secousse = .16; sc.flocons(som.x, som.y - .3, 16, 1.7); sc.part({ k: 'onde', x: som.x, y: som.y - .5, r: .5, r2: 3, vie: .45, coul: '#ffffff' }); const L = m.L.slice(-7); for (const q of L) sc.etatDe(q.id).peur = .8; Son.jouer('neige', { v: 1 }); Son.jouer('rate', { v: 1 }); Son.jouer('eclat', { v: .5, r: .8 }); Son.voix(m.L.at(-1).rang, { v: .55, r: .75 }); Son.vibrer(2); const f = c.P.tour.etat !== 'perdu' && c.P.tour.L.slice(-6); if (f) for (const q of f) c.scene.etatDe(q.id).joie = 1.2; }
       else { for (const q of m.L.slice(-5)) { const e = sc.etatDe(q.id); e.joie = 1.2; e.peur = 0; } Son.jouer('ouh', { v: .8 }); Son.voix(m.L.at(-1).rang, { v: .5, r: 1.2, delai: .16 }); Son.jouer('point', { v: .5 }); }      // esquivée !
     }
     if (k > 1.7) b.fini = true;
@@ -84,12 +90,13 @@ function boules(dt) {
 }
 function dessinerBoules(c) {
   const sc = c.scene; if (!F.boules.length) return; sc.ecran((g) => {
-    for (const b of F.boules) { const ici = b.vers !== c.k, P = ([x, u]) => ici ? [x, u] : [sc.l - x, -u], R = FACE.boule * sc.s, [x, y] = P([b.px, b.pu]); if (y > -3 * R * b.e && y < sc.h + 3 * R * b.e) sc.bouleDeNeige(x, y, R * b.e, { t: b.t, trace: b.trace.map((q) => [...P(q), q[2] / b.e]), ratee: b.arrive }); }
+    for (const b of F.boules) { const ici = b.vers !== c.k, P = ([x, u]) => ici ? [x, u] : passer(1 - b.vers, sc.l, x, u), R = FACE.boule * sc.s, [x, y] = P([b.px, b.pu]); if (x > -3 * R * b.e && x < sc.l + 3 * R * b.e && y > -3 * R * b.e && y < sc.h + 3 * R * b.e) sc.bouleDeNeige(x, y, R * b.e, { t: b.t, trace: b.trace.map((q) => [...P(q), q[2] / b.e]), ratee: b.arrive }); }
     g.globalAlpha = 1;
   });
 }
 const taille = (sc) => sc.s * Math.max(.85, sc.cam.z);      // chez le gagnant, ils tombent tout près de nous, même quand sa vue a reculé
 function renverser(c) {
+  if (F.large) return;      // côte à côte, il n'y a rien au-dessous : la tour tombe toute chez elle
   const sc = c.scene, m = c.P.tour, n = m.L.length, L = m.corps.slice(0, n).filter((q) => q.rang !== GEANT).reverse().slice(0, Math.min(FACE.deborde, n >> 1)); m.corps = m.corps.filter((q) => !L.includes(q));
   const R = m.corps.slice(0, n - L.length).at(-1), T1 = Math.sqrt(2 * Math.max(1, R.y) / m.gFin), D = c.P.camY0 + (sc.yEau - sc.h * .575) / sc.s; c.P.suivis = [{ q: { get x() { return R.x; }, get y() { return -D * (m.tFin / T1) ** 2; } }, y0: 0 }];      // ceux que la vue suivait sont partis : elle arrive à la mer avec le plus haut de ceux qui restent
   F.averse = L.map((q, i) => { const p = ecran(sc, q.x, q.y); return { ...q, vers: 1 - c.k, t: -.26 - i * .06, x: p.x, u: p.y, u0: p.y, z0: sc.s * sc.cam.z, a0: q.a, v: sc.h * .62, vx: (i % 3 ? sc.l * (.12 + .76 * ((i * .618 + .2) % 1)) - p.x : 0) / 1.1, tour: i % 2 ? Math.PI : -Math.PI, e: { ...etatNeutre(), humeur: 'peur', bouche: .9 } }; });

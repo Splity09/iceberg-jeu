@@ -1,5 +1,5 @@
 import { S } from './donnees.js';
-import { T, langue } from './textes.js';
+import { T, langue, asie, signe } from './textes.js';
 import { I } from './icones.js';
 import { nomPerso } from './persos.js';
 import * as A from './amis.js';
@@ -24,7 +24,7 @@ function accorder(boite, L) {
   if (f?.a && !boite.contains(document.activeElement)) [...boite.querySelectorAll('[data-a]')].find((n) => n.dataset.a === f.a && n.dataset.v === f.v)?.focus({ preventScroll: true });      // le lecteur d'écran ne perd pas sa place
   return neufs.length;
 }
-const apercu = (m) => (m.lui ? '' : `${T.toi}${langue === 'fr' ? '\u00a0' : ''}: `) + (m.k === 'a' ? X().unDoudou : m.k === 'colis' && !m.lui ? X().colis : ['pieces', 'colis', 'objet'].includes(m.k) ? X().cadeau : A.direMessage(m));
+const apercu = (m) => (m.lui ? '' : T.toi + signe(':')) + (m.k === 'a' ? X().unDoudou : m.k === 'colis' && !m.lui ? X().colis : ['pieces', 'colis', 'objet'].includes(m.k) ? X().cadeau : A.direMessage(m));
 const dire = (r, id = '', don = false) => { if (r === 'parti') return; if (!don && ['attente', 'arrive', 'duel'].includes(r) && vue?.id === id) { if (vue.dit === r) return; vue.dit = r; }      // « ça partira plus tard » : une fois par discussion, le message pâle suffit ensuite
   const x = X(), nom = court(nomDe(id)), attend = { attente: x.partira, duel: x.auDuel(nom), arrive: x.arrive(nom) }[r]; if (!attend) B.son.jouer('refus'); B.toast(attend || { avant: x.duelAvant(nom), plein: x.plein(nom), trop: x.doucement, interdit: x.restreint }[r] || (don ? x.refus : x.rate)); };
 
@@ -103,7 +103,7 @@ const peindre = (n) => {
 };
 const loin = (r) => r.x === 'lui' && r.s.lui - r.s.moi > Math.max(10, r.s.lui * .5);      // battu de loin : on félicite l'ami, on ne compte pas les doudous manquants
 const etatDe = (f) => { const x = X(), { r } = f, nom = court(f.nom), ecart = r ? Math.abs(r.s.moi - r.s.lui) : 0, bilan = r && (r.x === 'moi' ? x.motGagne(ecart, nom) : loin(r) ? x.bravo(nom) : r.x === 'lui' ? x.motPerdu(ecart + 1, nom) : x.motEgal); return f.action === 'majour' ? [x.majour] : f.action === 'jouer' ? [x.aBattre(nom, f.d.s), bilan] : f.action === 'revanche' ? [bilan] : f.action === 'attente' ? (f.mien !== null ? [x.joue(f.mien, nom)] : [x.attends(nom), bilan]) : [f.etat === 'invite' ? x.invite(nom) : f.etat === 'finie' ? x.quitte(nom) : x.aLancer]; };
-const loinDe = (t) => { const j = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), d = new Date(t), n = Math.round((j(d) - j(new Date())) / 864e5), l = langue === 'pt' ? 'pt-BR' : langue, h1 = new Intl.DateTimeFormat(l, { hour: 'numeric', minute: '2-digit' }).format(d); return `${n > -2 ? new Intl.RelativeTimeFormat(l, { numeric: 'auto' }).format(Math.min(0, n), 'day') : new Intl.DateTimeFormat(l, n > -7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' }).format(d)}, ${h1}`; };
+const loinDe = (t) => { const j = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), d = new Date(t), n = Math.round((j(d) - j(new Date())) / 864e5), l = langue === 'pt' ? 'pt-BR' : langue, h1 = new Intl.DateTimeFormat(l, { hour: 'numeric', minute: '2-digit' }).format(d); return `${n > -2 ? new Intl.RelativeTimeFormat(l, { numeric: 'auto' }).format(Math.min(0, n), 'day') : new Intl.DateTimeFormat(l, n > -7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' }).format(d)}${asie() ? ' ' : ', '}${h1}`; };
 const conversation = (f) => { const L = f.fil.slice(-60); return L.flatMap((m, i) => { const v = L[i - 1], pause = !v || m.t - v.t > 36e5; return [pause && `<p class="jourA">${h(loinDe(m.t))}</p>`, message(m, f, !pause && v.lui === m.lui)]; }).filter(Boolean); };
 function message(m, f, suit) {
   const corps = m.k === 'a' ? `<span class="colleA" role="img" aria-label="${direDessin(m.x)}">${dessin(m.x)}</span>` : m.k === 'e' || (m.k === 'm' && m.x.length < 4 && m.x.every((n) => n < M)) ? `<span class="emojiA">${A.direMessage(m)}</span>` : m.k === 'p' || m.k === 'm' ? `<span class="bulle">${A.direMessage(m)}</span>` : `<span class="bulle don">${I.cadeau}${m.k === 'colis' && !m.lui ? X().colis : direDon(m)}${m.demain ? `<small>${X().demain}</small>` : ''}</span>`;
@@ -112,7 +112,7 @@ function message(m, f, suit) {
 function majFiche(n, f) {
   const ferme = A.etat.muet || f.action === 'majour'; if (ferme) vue.mots = []; brouillons.set(f.id, vue.mots); if (ferme && vue.onglet) return plateau(n, ''); A.accueillir(f.id);
   const x = X(), [mot, bilan] = etatDe(f), { moi, lui } = f.gains, joue = ETAT[f.action], pret = A.colisPret(f.id), fil = q('.filA', n), bas = !fil.vu || enBas(fil), repere = bas ? null : [...fil.children].find((c) => c.offsetTop + c.offsetHeight > fil.scrollTop), ou = repere ? repere.offsetTop - fil.scrollTop : 0, { mots, onglet } = vue, muet = A.etat.muet, S3 = !onglet && !mots.length && !muet ? suites(f) : [];
-  accorder(q('.duelA', n), [`<div class="faceA" role="img" aria-label="${h(x.gains(moi, lui, f.nom))}"><span class="av">${tete(A.avatar(), 'joie')}</span><b>${moi}<i>–</i>${lui}</b><span class="av">${tete(f.avatar, 'joie')}</span></div>`, joue && `<div class="boutons">${B.bouton('jouer', x[f.action], 'petit')}</div>`, `<p class="etatA" role="status">${h(mot)}</p>`, bilan && `<p class="bilanA">${h(bilan)}</p>`]);
+  accorder(q('.duelA', n), [`<div class="faceA" role="img" aria-label="${h(x.gains(moi, lui, f.nom))}"><span class="av">${tete(A.avatar(), 'joie')}</span><b>${moi}<i>–</i>${lui}</b><span class="av">${tete(f.avatar, 'joie')}</span></div>`, joue && `<div class="boutons">${B.bouton('jouer', x[f.action], 'petit')}</div>`, `<p class="etatA" role="status">${h(mot)}</p>`, (bilan || f.cache) && `<p class="bilanA">${h(bilan || x.majour)}</p>`]);
   const neufs = accorder(fil, f.fil.length ? conversation(f) : [!muet && f.action !== 'majour' && `<p class="note grande">${x.bonjour}</p>`]);
   if (fil.vu && neufs && f.fil.at(-1)?.lui && f.nouveau) { bruit = Date.now(); vue.dessous = !bas; B.son.voix(+f.avatar[0], { v: .4, r: 1.15 }); } fil.vu = true;
   accorder(q('.piedA', n), f.action === 'majour' ? [] : [vue.dessous && `<button class="versBas" data-a="bas" aria-label="${x.neuf}">${FLECHE}</button>`, S3.length && `<div class="suitesA">${S3.map((L) => `<button data-a="suite" data-v="${L.join()}">${direSuite(L)}</button>`).join('')}</div>`, `<div class="saisieA${muet ? ' muetA' : ''}"><button class="cadeauA" data-a="cadeaux" aria-label="${x.offrir}">${I.cadeau}${muet ? `<span>${x.offrir}</span>` : ''}${pret ? '<i class="neufA"></i>' : ''}</button>${muet ? '' : `<div class="champA${mots.length ? ' plein' : ''}"><button data-a="champ" aria-expanded="${!!onglet}">${mots.length ? `<span>${h(A.direMessage({ k: 'm', x: mots }))}</span>` : `<em>${x.ecrire}</em>`}</button>${mots.length ? `<button class="gommeA" data-a="gomme" aria-label="${x.effacer}">${GOMME}</button>` : ''}</div><button class="envoiA${mots.length ? '' : ' vide'}" data-a="envoi" aria-label="${x.envoyer}">${FLECHE}</button>`}</div>`]);
@@ -126,7 +126,7 @@ function maj() {
   if (q('.porteA') && A.connecte() && !A.etat.restreint) return liste();      // la connexion vient de réussir toute seule
   const v = ici(), E = A.etat;
   if (v) { if (!A.connecte() || E.restreint) return porte(); if (!v.id) majListe(v.n); else { const f = A.fil(v.id); if (!f) return liste(); majFiche(v.n, f); } if (!dessus() && !vue?.onglet && !vue?.mots?.length) feterCadeaux(); }      // jamais sous le doigt de quelqu'un qui écrit : le cadeau se voit déjà dans la discussion
-  const der = E.fils.map((f) => ({ f, m: f.fil.at(-1) })).filter(({ m }) => m?.lui).sort((a, b) => b.m.t - a.m.t)[0], frais = E.charge && der && dernier !== null && der.m.i !== dernier && der.f.nouveau; if (E.charge && !E.panne) dernier = der?.m.i || ''; if (frais && !v && B.ecran() === 'accueil' && !E.muet && !dessus()) { B.toast(`${court(der.f.nom)}${langue === 'fr' ? '\u00a0' : ''}: ${court(apercu(der.m), 28)}`, 'uneL'); B.son.jouer('point', { v: .5 }); }
+  const der = E.fils.map((f) => ({ f, m: f.fil.at(-1) })).filter(({ m }) => m?.lui).sort((a, b) => b.m.t - a.m.t)[0], frais = E.charge && der && dernier !== null && der.m.i !== dernier && der.f.nouveau; if (E.charge && !E.panne) dernier = der?.m.i || ''; if (frais && !v && B.ecran() === 'accueil' && !E.muet && !dessus()) { B.toast(`${court(der.f.nom)}${signe(':')}${court(apercu(der.m), 28)}`, 'uneL'); B.son.jouer('point', { v: .5 }); }
   const s = q(v ? '.panneau .solde' : '.accueil .bourse .pastille span'), n = B.nb(S.pieces); if (s && s.textContent !== n) s.textContent = n;      // un cadeau en pièces se voit tout de suite dans la bourse
   const p = neuf(); if (p !== avantNeuf) { avantNeuf = p; if (!v) B.nouvelle(); }
 }
@@ -173,6 +173,6 @@ export function fin(P, { n, pieces = 0, record = false }) {
 export function accueil() { A.reprendre(); if (attendu && B) { const id = attendu; attendu = ''; queueMicrotask(() => voir(id)); } }
 export function relier(briques) {
   B = briques; if (!A.disponible()) return; addEventListener('pointerdown', () => { appui = performance.now(); }, { capture: true });
-  A.quand(maj); A.demarrer((id) => { if (B.ecran() !== 'accueil') { attendu = id; return; } document.querySelectorAll('.voile').forEach((n) => n.remove()); voir(id); });
+  A.quand(maj); A.demarrer((id) => { if (B.ecran() !== 'accueil') { attendu = id; if (B.ecran() === 'fin') B.accueil(); return; } document.querySelectorAll('.voile').forEach((n) => n.remove()); voir(id); });
 }
 export const rafraichir = () => { if (B && A.disponible()) A.rafraichir(); };

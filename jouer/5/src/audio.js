@@ -25,9 +25,10 @@ export function reveiller() {
     if (voulue) musique(voulue);
     ctx.onstatechange = () => { if (ctx.state !== 'running' && !document.hidden && !tu) setTimeout(() => { if (ctx.state !== 'running' && !document.hidden && !tu) ctx.resume?.()?.catch?.(() => {}); }, 500); };
   }
-  if (ctx.state !== 'running') { reveil = performance.now(); ctx.resume?.()?.catch?.(() => {}); }
+  if (ctx.state !== 'running' && !tu) { reveil = performance.now(); ctx.resume?.()?.catch?.(() => {}); }
 }
-export function volumes() { if (!ctx) return; busM.gain.setTargetAtTime(ailleurs ? 0 : S.reglages.musique ** 1.6 * 1.45, ctx.currentTime, 0.05); busE.gain.setTargetAtTime(S.reglages.effets ** 1.6 * .50, ctx.currentTime, 0.02); }
+export let muet = false; export const taire = (oui) => { muet = oui; volumes(); };      // le bouton « muet » d'un site de jeux
+export function volumes() { if (!ctx) return; busM.gain.setTargetAtTime(ailleurs || muet ? 0 : S.reglages.musique ** 1.6 * 1.45, ctx.currentTime, 0.05); busE.gain.setTargetAtTime(muet ? 0 : S.reglages.effets ** 1.6 * .50, ctx.currentTime, 0.02); }
 const DEPARTS = [0, 24, 8]; let tour = 0; const refrainSuivant = () => DEPARTS[tour++ % 3] * 240 / 108;
 function lireMonde(nom) {
   if (dernierMonde?.nom === nom) return dernierMonde.p;

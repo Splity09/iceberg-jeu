@@ -1,5 +1,6 @@
 import { AMPLEUR, ANIMAUX, AUDACE, AVANCE, AVERSE, CHAINE, CHOIX, CHUTE, DEBUT, DEPART, ETAGES, ETOILES, FACE, GEANT, GLACE, GUIRLANDE, LUNE, OUVERTURES, POSE, PRISE, TEMPS, TOUR, VAGUE, creerPioche, etageDe, hasard, ouvertureDe } from './regles.js';
 export const PAS = 1 / 120;
+const REPRISE = .4;      // remise debout, la partie redevient un peu plus douce : cette part de l'effort est oubliée. Mesuré : 20 à 35 doudous de plus, jamais une chute aussitôt
 const un = ({ rang, sort }) => ({ rang, sort });
 const borne = (v, a, b) => Math.max(a, Math.min(b, v)), signe = (v) => (v < 0 ? -1 : 1), melange = ([a, b], k) => a + (b - a) * k;
 
@@ -26,7 +27,7 @@ export class Tour {
   get novice() { return this.premiere && !this.stats.geants && this.stats.rates < DEBUT.rates; }      // la toute première montée du joueur, de la glace à la première baleine
   get surGlace() { return this.ancre === this.depart; }      // le pied de la tour est encore l'iceberg
   get dessus() { return this.L.length - 1 - Math.max(0, this.ancre) - this.offerts; }      // doudous posés depuis le dernier géant
-  get effort() { return this.score - this.bonus; }      // ce qui durcit la partie : les prises. Les doudous gagnés en plus par un choix osé sont tout bénéfice. `enlaces` : ceux qui se sont ajoutés depuis la dernière baleine ; bras dessus bras dessous, ils tiennent bien
+  get effort() { return this.score - this.bonus - (this.rendu || 0); }      // ce qui durcit la partie : les prises. Les doudous gagnés en plus par un choix osé sont tout bénéfice. `enlaces` : ceux qui se sont ajoutés depuis la dernière baleine ; bras dessus bras dessous, ils tiennent bien
   get etage() { return this.stats.geants; }
   get cran() { return this.face ? this.cranFace : Math.min(CHUTE.crans, this.etage); }
   get vite() { return CHUTE.cran ** this.cran; }
@@ -139,12 +140,12 @@ export class Tour {
   }
   manquer(c, d) {
     c.etat = 'rate'; c.vy = -c.v * CHAINE.chute; c.vx = signe(d) * (c.pluie && !this.face ? 2.4 : .6); c.va = signe(d) * 2.4; c.t = 0; if (c.pluie || this.averse > 0) return this.ecoute('rate', { ...c, d, doux: true });
-    this.serie = 0; this.enchaine = 0; this.rates++; this.stats.rates++; this.om += (this.abandon && Math.abs(this.th) > .02 ? signe(this.th) : signe(d)) * TOUR.rate[this.face || this.novice ? 0 : 1] * Math.min(TOUR.paniqueMax, 1 + TOUR.panique * (this.rates - 1)) * Math.min(1, .35 + this.M.n * .09); this.ecoute('rate', { ...c, d });
+    this.serie = 0; this.enchaine = 0; this.rates++; this.stats.rates++; this.om += (this.abandon && Math.abs(this.th) > .02 ? signe(this.th) : signe(d)) * TOUR.rate[this.face || this.novice ? 0 : 1] * Math.min(TOUR.paniqueMax, 1 + TOUR.panique * (this.rates - 1)) * (Math.min(1, .35 + this.M.n * .09) + (this.face ? 0 : Math.max(0, this.rates - 15) * .1)); this.ecoute('rate', { ...c, d });
   }
   poser(c, d) {
     const depuis = this.temps - (this.pose ?? -9), part = this.face || !POSE.calmeDe ? 1 : Math.min(1, depuis / POSE.calmeDe); this.pose = this.temps; const prix = this.prix;      // une prise ne calme la tour qu'à proportion du temps passé depuis la précédente : en rafale, elle ne la calme presque plus
     const place = this.chutes.indexOf(c); if (place >= 0) this.chutes.splice(place, 1); const parfait = c.suite ? c.net : Math.abs(d) <= POSE.parfait, geant = c.rang === GEANT, bord = !parfait && Math.abs(d) > this.prise(c.rang) * .8; this.rates = parfait ? 0 : Math.max(0, this.rates - (c.chaine ? CHAINE.calme : 1)); this.score++; if (c.suite) { this.bonus++; if (c.k < CHOIX.enPlus) { this.offerts++; this.enlaces++; } } const audace = parfait && !geant && !c.pluie && this.averse <= 0 && !c.chaine && !c.suite && !c.pile && (this.frisson > AUDACE.des || c.loin > AUDACE.loin); if (audace) this.stats.audaces++;
-    const haut = this.sommet().y, avant = geant ? null : this.placer(Math.max(0, this.ancre)), a = { id: c.id, rang: c.rang, sort: c.sort, tenue: c.tenue, dx: parfait ? 0 : d * POSE.tient * (c.pluie ? AVERSE.tient : 1), mou: parfait || geant || c.pluie && !this.face ? 0 : borne(Math.abs(d) / this.prise(c.rang), 0, 1) * (c.pluie ? AVERSE.tient : 1) };      // l'averse s'empile toute seule : elle ne laisse aucune faute
+    const haut = this.sommet().y, avant = geant ? null : this.placer(Math.max(0, this.ancre)), a = { id: c.id, rang: c.rang, sort: c.sort, tenue: c.tenue, vid: c.vid, dx: parfait ? 0 : d * POSE.tient * (c.pluie ? AVERSE.tient : 1), mou: parfait || geant || c.pluie && !this.face ? 0 : borne(Math.abs(d) / this.prise(c.rang), 0, 1) * (c.pluie ? AVERSE.tient : 1) };      // l'averse s'empile toute seule : elle ne laisse aucune faute
     let averse = 0; if (parfait) { this.serie++; this.stats.parfaits++; this.stats.serieMax = Math.max(this.stats.serieMax, this.serie); if (!c.pluie && this.averse <= 0) { this.etoiles += audace ? 2 : 1; if (this.face) { if (this.etoiles >= FACE.etoiles) { this.etoiles = 0; this.boule = true; } } else if (this.etoiles >= prix) averse = this.encaisser(); } }
     else if (!c.pluie) this.serie = 0;
     const rejoint = !!this.perche && this.score === this.perche.n; if (rejoint) this.sauteur = { ...un(this.perche), tenue: this.perche.tenue, saut: true, genre: '' };      // celui qui était resté là-haut saute sur la tour
@@ -174,6 +175,11 @@ export class Tour {
     this.corps = P.map((p) => { const q = this.L[p.i], u = p.y / Math.max(6, H); return { id: q.id, rang: q.rang, sort: q.sort, tenue: q.tenue, ampleur: q.ampleur, x: p.x, y: p.y, a: p.a, vx: s * (.8 + 2.6 * u) + (Math.random() - .5) * 2.4, vy: .5 + Math.random() * 3.2 * (.4 + u), va: -s * (1 + Math.random() * 5), t: 0 }; });
     const partis = this.chutes.filter((c) => c.etat === 'part'); for (const c of this.chutes.filter((c) => c.etat !== 'part').flatMap((c) => (c.pile && c.etat !== 'pile' ? [c, ...c.pile.map((q, i) => ({ ...q, x: c.x, y: c.y + (i + 1) * 1.4, etat: c.etat }))] : [c]))) if (c.y < H + 14) this.corps.push({ id: c.id, rang: c.rang, sort: c.sort, tenue: c.tenue, x: c.x, y: c.y, a: c.a || 0, vx: c.vx || 0, vy: c.etat === 'rate' ? c.vy : -4, va: Math.random() * 3 - 1.5, t: 0 }); this.chutes = partis;      // ceux qui s'en allaient sous leur ombrelle finissent de partir
     this.ecoute('perdu', { sens: s, hauteur: H });
+  }
+  redresser(calme = 3) {
+    if (this.etat !== 'perdu') return false; this.etat = 'joue'; this.corps = []; this.chutes = []; for (const k of ['X', 'V', 'A', 'cible', 'th', 'om', 'fl', 'fv', 'traine', 'fouet', 'pic', 'repit', 'eveil', 'sursis', 'serein', 'frisson', 'averse', 'rates', 'serie', 'enchaine', 'fige', 'figeX', 'xPrec', 'tFin']) this[k] = 0;
+    this.jeu = false; this.versant = this.coin = this.coude = this.tCoude = undefined; if (this.fil) { this.fil.n = this.fil.prevus; this.fil = null; }
+    for (let i = this.ancre + 1; i < this.L.length; i++) { this.L[i].dx *= .3; this.L[i].mou = 0; } this.mesurer(); this.rendu = (this.rendu || 0) + this.effort * REPRISE; this.solide = calme; this.derniere = this.tm; this.arrivee = this.tm + 3 * TEMPS; this.silence = Math.max(this.silence, this.temps + calme); return true;
   }
   degringoler(dt) {
     this.tFin += dt; this.th += this.sensFin * dt * .5; for (const c of this.chutes) c.t += dt; if (this.chutes[0]?.t > 1.6) this.chutes.shift();

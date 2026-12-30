@@ -1,14 +1,15 @@
-import { BOURSES, PRODUITS, S, doublon, ecriture, livrer, reprendre, sauver } from './donnees.js';
+import { BOURSES, PRODUITS, S, doublon, ecriture, livrer, pretAcquis, reprendre, sauver } from './donnees.js';
 const dansApp = !!window.Capacitor?.isNativePlatform?.(), essaiAndroid = () => { try { return window.IcebergBords?.essai?.() === true; } catch { return false; } }, android = window.Capacitor?.getPlatform?.() === 'android';
 export const enTest = dansApp ? essaiAndroid() : ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('boutique') === 'test';
 const natif = () => (dansApp && !enTest ? window.Capacitor.Plugins.NativePurchases : null);
 let prix = {}, montant = {}, valeur = enTest ? { p: .99, d: 'EUR' } : null, pret = false, essai = false, ecoute = false, occupe = 0, achete = '', tard = null;     // un seul achat à la fois
+export const pretes = () => pret || !natif();      // le magasin a répondu : un article sans prix n'y est pas (encore) en vente
 export const disponible = () => !!natif() || enTest;
-export const prixDe = (x) => prix[x.produit] || (natif() ? '' : x.prix);
+export const prixDe = (x) => window.KOALASKA_PORTAIL ? '' : prix[x.produit] || (natif() ? '' : x.prix);
 const argent = (n) => { const l = document.documentElement.lang, lieu = [...(navigator.languages || []), navigator.language].find((x) => x && x.toLowerCase().startsWith(l)) || l || undefined; try { return new Intl.NumberFormat(lieu, { style: 'currency', currency: valeur.d }).format(n); } catch { return ''; } };
 export function environ(n) { return valeur ? argent(n * valeur.p / BOURSES[0].n) : ''; }
-export function aLUnite(L, tout) { const de = (x) => (natif() ? montant[x.produit] : parseFloat(x.prix.replace(',', '.'))), V = L.map(de), n = V.reduce((a, q) => a + q, 0); if (!valeur || !V.length || !V.every((q) => q > 0) || !(n > 1.5 * de(tout))) return ''; return argent(n); }
-function crediter(id) { S.rendus = S.rendus.filter((x) => x !== id); if (PRODUITS.includes(id) && !S.achats.includes(id)) { S.achats.push(id); sauver(); return true; } return false; }
+export function aLUnite(L, tout) { const de = (x) => (natif() ? montant[x.produit] : parseFloat(x.prix.replace(',', '.'))), V = L.map(de).filter((q) => q > 0), n = V.reduce((a, q) => a + q, 0); if (!valeur || !V.length || !(n > 1.5 * de(tout))) return ''; return argent(n); }
+function crediter(id) { S.rendus = S.rendus.filter((x) => x !== id); if (PRODUITS.includes(id) && !S.achats.includes(id)) { S.achats.push(id); pretAcquis(); sauver(); return true; } return false; }
 const bourse = (id) => BOURSES.find((x) => x.produit === id), numero = (t) => (android ? t.purchaseToken || t.orderId || t.transactionId : t.transactionId || t.purchaseToken);
 const valable = (t) => {
   if (!t || !(PRODUITS.includes(t.productIdentifier) || bourse(t.productIdentifier)) || t.revocationDate) return false;

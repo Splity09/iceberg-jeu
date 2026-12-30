@@ -2,15 +2,21 @@ import { contexte } from './gl2d.js';
 import { sakura } from './sakura.js';
 import { bonbons } from './bonbons.js';
 import { noel } from './noel.js';
+import { foire } from './foire.js';
+import { jurassique } from './jurassique.js';
 import { IMAGES_CIEL, arche, decalageCiel, feuilles, lune, objets, preparer } from './ciel.js';
-const MONDES = { sakura, noel, bonbons };
+const MONDES = { sakura, noel, bonbons, foire, jurassique };
 const A = new URL('../assets/', import.meta.url).href;
-const parBalise = (u) => new Promise((ok, ko) => { const i = new Image(); i.decoding = 'async'; i.onload = () => (i.decode ? i.decode().catch(() => {}).then(() => ok(i)) : ok(i)); i.onerror = ko; i.src = A + u; });
-const parFichier = async (u) => { const r = await fetch(A + u); if (!r.ok) throw new Error(u); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'premultiply' }); };
+const paquets = globalThis.KOALASKA_PORTAIL?.paquets ? new Map() : null;
+function ouvrirPaquet(nom) { let p = paquets.get(nom); if (!p) { p = fetch(`${A}animaux/${nom}.pack`).then((r) => { if (!r.ok) throw new Error(nom); return r.arrayBuffer(); }).then((b) => { const n = new DataView(b).getUint32(0, true), L = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); return new Map(L.map(([c, de, a]) => [c, new Blob([new Uint8Array(b, 4 + n + de, a)], { type: 'image/webp' })])); }); paquets.set(nom, p); p.catch(() => {}).then(() => setTimeout(() => paquets.delete(nom), 4000)); } return p; }
+async function adresse(u) { const m = paquets && /^animaux\/(?!acc_)((.+)_[^_]+)\.webp$/.exec(u); if (!m) return null; const b = (await ouvrirPaquet(m[2])).get(m[1]); if (!b) throw new Error(u); return URL.createObjectURL(b); }
+const parBalise = (u) => new Promise((ok, ko) => { const i = new Image(); i.decoding = 'async'; i.onload = () => (i.decode ? i.decode().catch(() => {}).then(() => ok(i)) : ok(i)); i.onerror = ko; i.src = plein(u); });
+const parFichier = async (u) => { const r = await fetch(plein(u)); if (!r.ok) throw new Error(u); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'premultiply' }); };
 let ouvrier = null, pret = false, numero = 0; const cours = new Map();
 try { ouvrier = new Worker(new URL('./decodeur.js', import.meta.url)); ouvrier.onmessage = ({ data: { n, im } }) => { if (!n) { pret = !!im; im?.close(); return; } const q = cours.get(n); cours.delete(n); if (!q) return im?.close(); im ? q.ok(im) : q.ko(); }; ouvrier.onerror = () => { pret = false; ouvrier = null; for (const q of cours.values()) q.ko(); cours.clear(); }; ouvrier.postMessage({ n: 0, u: A + 'ui/perle.webp' }); } catch { ouvrier = null; }
-const parOuvrier = (u) => new Promise((ok, ko) => { if (!pret || !ouvrier) return ko(); const n = ++numero; cours.set(n, { ok, ko }); setTimeout(() => { if (cours.delete(n)) ko(); }, 4000); ouvrier.postMessage({ n, u: A + u }); });
-export const image = async (u) => { if (window.createImageBitmap) { try { return await parOuvrier(u); } catch {} try { return await parFichier(u); } catch {} } return parBalise(u); };
+const parOuvrier = (u) => new Promise((ok, ko) => { if (!pret || !ouvrier) return ko(); const n = ++numero; cours.set(n, { ok, ko }); setTimeout(() => { if (cours.delete(n)) ko(); }, 4000); ouvrier.postMessage({ n, u: plein(u) }); });
+export const image = async (u) => { const a = await adresse(u); if (!a) return decoder(u); try { return await decoder(a); } finally { URL.revokeObjectURL(a); } };
+const plein = (u) => (u.startsWith('blob:') ? u : A + u), decoder = async (u) => { if (window.createImageBitmap) { try { return await parOuvrier(u); } catch {} try { return await parFichier(u); } catch {} } return parBalise(u); };
 const temoins = [];
 export async function poserTemoins() { if (temoins.length) return temoins; try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); temoins.push(c, await image('ui/perle.webp')); if (imagesVides()) temoins.length = 0; } catch { temoins.length = 0; } return temoins; }
 export function imagesVides() { if (!temoins.length) return false; const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return false; return temoins.some((i) => { g.clearRect(0, 0, 4, 4); try { g.drawImage(i, i.width * .4, i.height * .4, i.width * .2, i.height * .2, 0, 0, 4, 4); } catch { return true; } return g.getImageData(1, 1, 1, 1).data[3] < 128; }); }
@@ -26,9 +32,11 @@ export const AMBIANCE = {
   automne: { n: '#fff1e2', mer: ['#ffdccb', '#c9e8d4', '#84d0be', '#4db3a8'], sous: ['#58bcae', '#1b5c68'], part: 'poussiere', lum: { cle: '#ffd9a0', froid: '#5a3050', src: [-.175, .30], force: .6 } },
   aurore: { n: '#7fa8c8', mer: ['#3f9fae', '#2c809c', '#22688c', '#1f7fa8'], sous: ['#1f8ea4', '#0b2c4a'], part: 'neige', lum: { cle: '#6dffd0', froid: '#0a1c4c', src: [.05, .75], force: .75 }, aurore: 1 },
   noel: { n: '#9fb0ea', mer: ['#40509c', '#304388', '#243a78', '#22417c'], sous: ['#3f7fca', '#14286a'], part: 'flocons', lum: { cle: '#ffcb82', froid: '#101a56', src: [.194, .58], force: .8 } },
+  foire: { n: '#bfe0dc', mer: ['#ffc3a0', '#8fb9b4', '#3f97a3', '#1f7c90'], sous: ['#2f9aa8', '#0e3a58'], part: 'poussiere', poudre: '#ffe0a0', lum: { cle: '#ffc28a', froid: '#0f3a5e', src: [0, .10], force: .62 } },
   bleu: { n: '#ffffff', mer: ['#c9f1fb', '#8fd8f4', '#5cbdec', '#3fa4e4'], sous: ['#4cc3ee', '#1a65a8'], part: 'poussiere', lum: { cle: '#fff0b8', froid: '#1c4fa0', src: [.32, .92], force: .8 } },
   lagon: { n: '#fff6e4', mer: ['#dff9ea', '#a4eedd', '#66d9d2', '#3cc2c8'], sous: ['#54dcd4', '#1b7a96'], part: 'petales', lum: { cle: '#ffeaa0', froid: '#0f5f8a', src: [-.34, .92], force: .85 } },
   bonbons: { n: '#ffffff', mer: ['#ffd9d4', '#ffbfcb', '#ffa8bf', '#ff95b3'], ecume: ['#fff1e4', '#ffe2e2', '#ffd0da', '#ffbccd'], sous: ['#ffb39c', '#6a2a78'], voile: [.06, .14, .55], part: 'bonbons', lum: { cle: '#fff0c4', froid: '#8a3a8c', src: [.22, 1.08], force: .75 } },
+  jurassique: { n: '#f6f7dc', mer: ['#e2f2b2', '#a8e0ac', '#62c6a2', '#33a88e'], sous: ['#43b697', '#0f4f52'], part: 'lucioles', lum: { cle: '#ffe59a', froid: '#0f4a4a', src: [.065, .60], force: .62 } },
   volcan: { n: '#7a3038', mer: ['#ffb255', '#f07a30', '#c24a2a', '#e2622a'], sous: ['#c83a18', '#3a1220'], lave: 1, part: 'braises', lum: { cle: '#ff7a2a', froid: '#1c0a24', src: [-.26, .60], force: 1 } },
   lune: { n: '#a98be6', mer: ['#cfaaff', '#a685ee', '#7f60d2', '#7a5ad8'], sous: ['#8a62e0', '#2e1c74'], part: 'poussiere', lum: { cle: '#ffb8ff', froid: '#160c4a', src: [.0, .22], force: .8 } },
 };
@@ -43,9 +51,11 @@ const SCENES = {
   automne: { ciel: [] },
   aurore: { ciel: CIEL([['lune', .84, .34, .20, 0], ['etoile', .12, .40, .08, 0], ['etoile', .32, .28, .055, 0], ['etoile', .62, .31, .065, 0]], 0) },
   noel: { ciel: [['etoilenoel', .165, .40, .20, 0, [.42, 62, .13]], ['flocon1', .43, .17, .062, 0, 0], ['flocon2', .325, .35, .082, 0], ['flocon2', .56, .30, .056, 0], ['flocon1', .87, .37, .098, 0]] },
+  foire: { ciel: [] },
   bleu: { ciel: CIEL([['soleil', .82, .33, .24, 0], ['mouette', .3, .62, .12, .022]]) },
   lagon: { ciel: CIEL([['soleil', .16, .33, .24, 0], ['mouette', .6, .60, .10, -.02]]) },
   bonbons: { ciel: [['abeille', .22, .60, .125, .020], ['chantilly1', 0, .45, .42, .0065], ['chantilly3', .55, .54, .22, .0036], ['chantilly2', .92, .37, .30, .0052], ['chantilly3', 1.25, .60, .19, .0028]] },      // la sucette-soleil est pendue par bonbons.js (haut), devant tous les nuages
+  jurassique: { ciel: [['pterocorps', .30, .40, .24, .030], ['pterocorps', .85, .60, .17, -.022]] },      // le reste vit dans jurassique.js : promenade, cascade, nid, fumée
   volcan: { ciel: CIEL([], 3) },
   lune: { ciel: CIEL([['etoile', .10, .28, .08, 0], ['etoile', .50, .36, .055, 0], ['etoile', .93, .30, .07, 0]], 0) },
 };
@@ -85,10 +95,10 @@ export class Fond {
     const repere = (y0, y, k, la, f) => { const q = mele(1, k); g.save(); g.translate(l / 2, mele(y0, y)); g.scale(q, q); g.translate(-l / 2, -y0); f(mele(milieu, la)); g.restore(); };
     if (nu) {
       objets(this, g, t, l, h, s, milieu, false); if (V && V.haut > but) repere(h * .30, Math.min(V.lune, h * .42), .42, but, (m) => lune(this, g, t, l, h, s, m, but)); else lune(this, g, t, l, h, s, milieu, but);
-      if (V && V.haut > arc) repere(h * .5, Math.min(V.arc, h * .60), .55, arc, (m) => arche(this, g, t, l, h, s, m, arc)); else arche(this, g, t, l, h, s, milieu, arc); objets(this, g, t, l, h, s, milieu, true); if (!dessous) return;
+      if (V && V.haut > arc) repere(h * .5, Math.min(V.arc, h * .60), .55, arc, (m) => arche(this, g, t, l, h, s, m, arc)); else arche(this, g, t, l, h, s, milieu, arc); objets(this, g, t, l, h, s, milieu, true); if (e < .2) this.monde?.hauteur?.(this, g, t, l, h, s, milieu, but, 1 - e * 5); if (!dessous) return;
     }
     if (!nu) this.monde?.haut?.(this, g, t, l, yH, yH);
-    const plan = (im, larg, base, p) => { const iw = l * larg * z, ih = iw * im.height / im.width; g.drawImage(im, l / 2 - iw / 2 + dx * l * p - (im === pres && this.id === 'lune' ? iw * .03 : 0), yH - ih * (1 - base), iw, ih); };      // la fusée de la lune, tout au bord, reste entière
+    const plan = (im, larg, base, p) => { const iw = l * larg * z, ih = iw * im.height / im.width; g.drawImage(im, l / 2 - iw / 2 + dx * l * p - (im === pres && this.id === 'lune' ? Math.min(iw * .03, Math.max(0, (iw - l) / 2 + dx * l * p)) : 0), yH - ih * (1 - base), iw, ih); };      // la fusée de la lune, tout au bord, reste entière
     plan(loin, 1.14 / z ** .5, .036, .55); this.monde?.relief?.(this, g, t, l, yH, z, dx); let v = g.createLinearGradient(0, yH - l * .42, 0, yH); v.addColorStop(0, rgba(L.cle, 0)); v.addColorStop(1, rgba(L.cle, .30 * L.force)); g.fillStyle = v; g.fillRect(0, yH - l * .42, l, l * .42); plan(pres, 1.12 / z ** .5, .070, .9); this.monde?.devant?.(this, g, t, l, yH, z, dx); if (yH > h + l * .12 && this.id !== 'lagon') return;      // plus de mer à l'écran
     v = g.createLinearGradient(0, yH, 0, yE); a.mer.forEach((c, i) => v.addColorStop(i / 3, c)); g.fillStyle = v; g.fillRect(0, yH - 1, l, yE - yH + 30); this.monde?.rive?.(this, g, t, l, yH, yE, z);
     for (let i = 0; i < 4; i++) { const y = yH + (yE - yH) * [.10, .34, .64, .97][i]; if (y < h + 60) this.vagues(g, t, -4, l + 4, y, l * (.34 + .15 * i) * z ** .5, l, i % 2 ? -1 : 1, 1, i, .5 + .35 * i); if (!nu) this.monde?.rang?.(this, g, i, t, l, yH, yE, sx, z); }
@@ -110,7 +120,7 @@ export class Fond {
   astres(g, t, l, yH, yH0 = yH) {
     let i = 0, nuages = 0; const nu = this.nu; const q = this.large ?? 1; for (let [n, x0, y0, k, v, autre] of this.s.ciel) {      // `autre` : sa place [x, pixels depuis le haut, taille] quand le ciel est court (accueil, duel) ; 0 : l'objet s'efface, comme sur un écran trop court. Il glisse de l'une à l'autre avec la caméra
       i++; if (nu && !(/^(soleil|lune)/.test(n) || v && /nuage/.test(n) && nuages++ < 2)) continue; let py = y0 * yH0; if (q < 1 && autre !== undefined) { let [a, b, c] = autre || [x0, py, 0]; c *= Math.max(0, Math.min(1, (yH0 - 230) / 30)); x0 = a + (x0 - a) * q; py = b + (py - b) * q; k = c + (k - c) * q; if (k < .01) continue; } const tour = 1 + k * 1.3, x = (v ? (((x0 + t * v) % tour) + tour) % tour - k * .65 : x0) * l, w = k * l, L = py + Math.sin(t * .6 + i * 1.7) * 4 + 40; g.save(); g.translate(x, yH - yH0 - 40); g.rotate(Math.sin(t * .55 + i * 2.3) * .016);
-      if (!nu && !['mouette', 'gruecorps', 'rameau', 'abeille'].includes(n)) { g.strokeStyle = 'rgba(255,250,235,.6)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, L - w * .12); g.stroke(); }
+      if (!nu && !['mouette', 'gruecorps', 'rameau', 'abeille', 'pterocorps'].includes(n)) { g.strokeStyle = 'rgba(255,250,235,.6)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, L - w * .12); g.stroke(); }
       if (this.monde?.astre?.(this, g, t, l, n, x, L, w, i, v)) { g.restore(); continue; }
       if (n === 'mouette') this.poser(g, n, 0, L, w, Math.sin(t * 1.4 + i) * .07, v > 0 ? -1 : 1, .86 + .16 * Math.sin(t * 5 + i * 2), 1.4); else if (n === 'soleil') { this.poser(g, 'rayons', 0, L, w * 1.12, t * .10, 1, 1, 1); this.poser(g, n, 0, L, w, 0, 1, 1, .5); } else this.poser(g, n, 0, L, w, n === 'etoile' ? Math.sin(t * .9 + i) * .18 : Math.sin(t * .7 + i) * .014, 1, 1, 1);
       g.restore();

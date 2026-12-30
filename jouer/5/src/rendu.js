@@ -2,17 +2,18 @@ import { ANIMAUX, GLACE, LARGEUR_VUE } from './regles.js';
 import { AMBIANCE, avancer, eclairer, image, plusTard, silhouette } from './fond.js';
 import { contexte } from './gl2d.js';
 import { bourrasque, voler } from './sakura.js';
+import { luire } from './jurassique.js';
 import { saupoudrer } from './bonbons.js';
 import { neiger } from './noel.js';
 const A = new URL('../assets/', import.meta.url).href;
 import { persoDe, enTenue, nomPerso, ancreTete, ancreCou, devantChapeau } from './persos.js';
 let index = null; const calques = {}, enCharge = {};
 const AMPLES = { ptero: .62, pieuvre: .6, panda: .62 };
-const OUVRE = { loutre: [1.15, .085, .065], suricate: [1.15, .075, .030] }, ouvrir = (b) => { const t = Math.max(0, Math.min(1, (b - .1) / .3)); return t * t * (3 - 2 * t); };
+const OUVRE = { loutre: [1.15, .085, .065], suricate: [1.15, .075, .030], diplo: [1.05, .135, .035] }, ouvrir = (b) => { const t = Math.max(0, Math.min(1, (b - .1) / .3)); return t * t * (3 - 2 * t); };
 const MI_CLOS = { capybara: .54 };
 const POINTU = { rhino: [[0, .005, .098], [0, .085, .088], [0, .160, .068], [0, .225, .050]], bonhomme: [[-.003, .137, .055], [.045, .128, .050], [.093, .114, .034]] };      // la carotte dépasse des lunettes : trois ronds de laine repeints par-dessus
 const EVENTAIL = { kitsune: .045 };      // les sept queues s'ouvrent un peu quand il lève les bras ; les faire tourner montrerait leur envers sombre
-const COUSUS = new Set(['herisson', 'elephant', 'tricera', 'mammouth', 'renne', 'tortue', 'empereur', 'phenix', 'kitsune', 'cerf']);
+const COUSUS = new Set(['herisson', 'elephant', 'tricera', 'mammouth', 'renne', 'tortue', 'empereur', 'phenix', 'kitsune', 'cerf', 'poney']);
 const ASSIS = ['dos', 'bas', 'brasG', 'brasD', 'tete', 'visage', 'col', 'pan'], BLOC = ['dos', 'tete', 'visage', 'col', 'brasG', 'brasD', 'pan'];
 export async function chargerIndex() { [index, perle] = await Promise.all([fetch(A + 'animaux/index.json').then((r) => r.json()), image('ui/perle.webp')]); for (const p of Object.values(index.persos)) p.y[0] = Math.min(.34, p.y[0] * ECART); }
 export function chargerPerso(nom) {
@@ -165,10 +166,10 @@ export class Scene {
   }
   async carte(id) {
     const [ban] = await Promise.all([image(`cartes/${id}_banquise.webp`), this.fond.carte(id)]); this.banquise = ban; this.amb = AMBIANCE[id]; this.idCarte = id; this.ambiants = [];
-    const n = { neige: 46, braises: 40, poussiere: 30, petales: 16, sakura: 34, bonbons: 26, flocons: 44 }[this.amb.part] || 0;
+    const n = { neige: 46, braises: 40, poussiere: 30, petales: 16, sakura: 34, bonbons: 26, flocons: 44, lucioles: 30 }[this.amb.part] || 0;
     for (let i = 0; i < n; i++) this.ambiants.push({ x: Math.random(), y: Math.random(), z: Math.random(), p: Math.random() * 9 });
   }
-  vider(suite) { this.remous = null; this.parts = []; this.nageurs = suite ? this.nageurs.filter((n) => n.t > 0) : []; this.nageurs.forEach((n, i) => { n.plonge = -(i * .37 % 1) * .10; }); this.vus.clear(); this.secousse = 0; this.fixe = false; Object.assign(this.cam, { x: 0, y: 0, z: 1, loin: 0 }); }
+  vider(suite) { this.remous = null; const v = this.houle || 0; this.houle = Math.min(v, 1 - v, .25); this.parts = []; this.nageurs = suite ? this.nageurs.filter((n) => n.t > 0) : []; this.nageurs.forEach((n, i) => { n.plonge = -(i * .37 % 1) * .10; }); this.vus.clear(); this.secousse = 0; this.fixe = false; Object.assign(this.cam, { x: 0, y: 0, z: 1, loin: 0 }); }
   get s() { return this.base * this.zoom; }
   X(x) { return this.l / 2 + x * this.s; }
   Y(y) { return this.yEau - y * this.s; }
@@ -293,11 +294,12 @@ export class Scene {
     for (const p of force < 1 ? this.ambiants.slice(0, Math.ceil(this.ambiants.length * force)) : this.ambiants) { const z = .35 + p.z * .65;
       if (k === 'neige') { const y = ((p.y + t * .035 * (.5 + z)) % 1) * yE, x = ((p.x + Math.sin(t * .5 + p.p) * .03 + t * .008) % 1) * l; g.globalAlpha = .75 * z * borne((yE - y) / 60, 0, 1); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 1 + 2.3 * z * z, 0, 7); g.fill(); }
       else if (k === 'braises') { const q = (p.y + t * .06 * (.5 + z)) % 1, x = ((p.x + Math.sin(t * .9 + p.p) * .05) % 1 + 1) % 1 * l, y = yE * (1 - q); g.globalAlpha = (1 - q) * (.6 + .4 * Math.sin(t * 7 + p.p)); g.fillStyle = p.z > .5 ? '#ffb03a' : '#ff6a1e'; g.beginPath(); g.arc(x, y, .8 + 2 * z, 0, 7); g.fill(); }
-      else if (k === 'poussiere') { const x = ((p.x + t * .006 * z) % 1) * l, y = (p.y + Math.sin(t * .3 + p.p) * .02) * yE; g.globalAlpha = .35 + .45 * Math.sin(t * 1.6 + p.p * 3); if (g.globalAlpha <= 0) continue; g.fillStyle = '#f3dcff'; g.beginPath(); g.arc(x, y, .8 + 1.6 * z, 0, 7); g.fill(); }
+      else if (k === 'poussiere') { const x = ((p.x + t * .006 * z) % 1) * l, y = (p.y + Math.sin(t * .3 + p.p) * .02) * yE; g.globalAlpha = .35 + .45 * Math.sin(t * 1.6 + p.p * 3); if (g.globalAlpha <= 0) continue; g.fillStyle = this.amb.poudre || '#f3dcff'; g.beginPath(); g.arc(x, y, .8 + 1.6 * z, 0, 7); g.fill(); }
       else if (k === 'petales') { const y = ((p.y + t * .03 * (.6 + z)) % 1) * yE, x = ((p.x + t * .02 + Math.sin(t + p.p) * .03) % 1) * l; g.save(); g.translate(x, y); g.rotate(t * 1.4 + p.p); g.globalAlpha = .85 * borne((yE - y) / 60, 0, 1); g.fillStyle = p.z > .5 ? '#ff9fc4' : '#ffe08a'; g.beginPath(); g.ellipse(0, 0, 3 + 3 * z, (2 + z) * Math.abs(Math.cos(t * 2 + p.p)) + .6, 0, 0, 7); g.fill(); g.restore(); }
       else if (k === 'sakura') voler(g, p, t, l, yE);
       else if (k === 'bonbons') saupoudrer(g, p, t, l, yE);
       else if (k === 'flocons') neiger(g, p, t, l, yE);
+      else if (k === 'lucioles') luire(g, p, t, l, yE);
       else if (k === 'mouettes') { const x = ((p.x + t * .022 * (.6 + z)) % 1.3 - .15) * l, y = (.16 + p.y * .26) * h + Math.sin(t * .7 + p.p) * 8, b = Math.sin(t * 5 * (1.2 - z * .4) + p.p) * .5 + .15, q = 7 + 10 * z; g.globalAlpha = .9; g.strokeStyle = '#fff'; g.lineWidth = 1.6 + z; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - q, y - q * b); g.quadraticCurveTo(x - q * .4, y - q * .45, x, y); g.quadraticCurveTo(x + q * .4, y - q * .45, x + q, y - q * b); g.stroke(); } }
     if (k === 'sakura') bourrasque(g, t, l, h, force);
     g.globalAlpha = 1;

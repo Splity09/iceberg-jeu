@@ -1,14 +1,15 @@
 import { ANIMAUX, ARC, DEPART, deboutPour, ETAGE, GEANT, GLACE, LUNE, OUVERTURES, PERCHE, POSE, TEMPS, TOUR, creerPioche, etageDe } from './regles.js';
 import { Tour, PAS } from './tour.js';
 import { alea, borne, calme, etatNeutre, lerp } from './rendu.js';
-import { Son } from './film.js';
+import { Son, viser as entourer } from './film.js';
 import { S, jourISO, sauver, statsDe, tenueDe as tenuePingouin } from './donnees.js';
 import { Bloc, LEGENDES, dessinerLibre } from './legendes.js';
-import { choisir, duJour, ranger, vedette } from './vedettes.js';
+import { choisir, combien, duJour, ranger, vedette } from './vedettes.js';
 import { plusTard } from './fond.js';
 import { arche } from './ciel.js';
 import { nomPerso } from './persos.js';
 
+export const COUPABLE = { des: 8, ecart: .30, avance: .12 };      // doudous dans la tour ; de combien il dépasse, et de combien il dépasse le deuxième
 export let P = null;
 export const oublier = () => { P = null; };
 let O, scene, fond;                 // outils d'interface fournis par main.js
@@ -27,7 +28,7 @@ export function lancer(mode = 'solo', { joueur = null, graine, cible = 0, best =
   const suite = P?.phase === 'fini' && mode !== 'face', deLa = suite ? borne(scene.cam.y, -5, 6) : 0, ici = suite ? P.tour.X + (P.colle || 0) : 0, deX = suite ? scene.cam.x - ici : 0, restes = !suite ? [] : (P.tour.corps || []).filter((c) => !c.mouille && c.y < 13).map((c) => ({ ...c, id: 'z' + c.id, x: c.x - ici, g: P.tour.gFin * (c.leger || 1), tard: 0, tenue: tenueDe(c) }));      // on relance : la vue repart d'où elle était et rejoint la tour en glissant, sans coupure ; de l'ancienne tour, seuls restent ceux qui touchent déjà la mer (la grande vue, elle, la montre tout entière : tous retombaient dans la partie neuve)
   const face = mode === 'face', solo = mode === 'solo', moi = mode === 'potes' ? statsDe(joueur) : S.moi, n = moi.avant >= DEPART.rodage ? moi.parties : moi.parties - moi.avant, genres = solo ? borne(n - 2, 1, 3) : 3, m = new Tour(graine, evenement, { genres, choix: !solo || n >= 2, fil: !solo || n >= OUVERTURES.fil, face, cran, seul: solo || mode === 'potes', rodage: (solo || mode === 'potes') && n < DEPART.rodage, premiere: solo && n === 0, debout: solo || mode === 'potes' ? deboutPour(statsDe(joueur).forme) : 1, forme: solo || mode === 'potes' ? statsDe(joueur).forme : DEPART.commune, perche }), jour = solo ? duJour() : null;
   P = { mode, face, mix: { fete: 0, etouffe: 0, force: .2 }, jour: jourISO(), joueur, graine, cible, best, record, but: best || cible || record, troupe, invite, tour: m, carte: S.carte, restes, duree: 0, vitesse: 1, perche: null, reste: null, attache: 0, phase: 'jeu', pause: false, gel: 0, pieces: 0, dejaRecord: !record, pouls: 0, coeur: 0, lecon: S.tuto < 1, attend: face || invite || S.tuto < 1, rares: face ? [] : raretes(graine, genres, m.ouverture), gardes: [], prises: [], astres: Array.from({ length: m.etoiles }, () => ({ t: 0 })), libres: [], etats: new Map(), z: 1, calin: 0 };
-  if (jour && !jour.pris && P.rares[0]) P.rares[0].v = P.rares[0].jour = vedette(jour.id);
+  if (jour && !jour.pris) { const q = P.rares[!jour.k && combien() >= 12 && P.rares[1] ? 1 : 0]; P.duJour = jour.id; if (q) q.v = q.jour = vedette(jour.id); }
   prevoir(); prevoir(); socle = m.offerts * PAS_MOYEN;
   P.ruban = P.but ? { n: P.but, y: hauteurDe(P.but), k: 0, passe: false } : null;      // un seul repère dans le ciel, sans un mot : le score à battre
   if (perche) { P.perche = { ...perche, y: hauteurDe(perche.n), cote: -1, t: 0, etat: 'attend' }; O.charger(perche.rang, perche.tenue); P.gardes.push([perche.rang, perche.tenue]); }
@@ -38,14 +39,14 @@ export function lancer(mode = 'solo', { joueur = null, graine, cible = 0, best =
   return P;
 }
 function raretes(graine, genres, ouverture, max = 1500) { const p = creerPioche(graine, genres, ouverture), R = []; for (let i = 0; i < max; i++) { const q = p(); if (q.genre === 'rare') R.push(q); } return R; }
-function prevoir() { const q = P.rares.find((r) => !r.v || (r.jour && !r.pret)); if (!q) return; q.pret = true; q.v = q.v || choisir(q.rang, q.rare, P.gardes.map((x) => x[2])); P.gardes.push([q.v.rang, q.v.look, q.v.id]); O.charger(q.v.rang, q.v.look); }
+function prevoir() { const q = P.rares.find((r) => !r.v || (r.jour && !r.pret)); if (!q) return; q.pret = true; q.v = q.v || choisir(q.rang, q.rare, [...P.gardes.map((x) => x[2]), P.duJour]); P.gardes.push([q.v.rang, q.v.look, q.v.id]); O.charger(q.v.rang, q.v.look); }
 function costumer(q) {
-  if (q?.genre === 'rare' && !q.tenue) { const r = P.rares.shift() || { rang: q.rang, rare: q.rare }; if (!r.v) { r.v = choisir(r.rang, r.rare, []); O.charger(r.v.rang, r.v.look); } q.tenue = r.v.look; q.vid = r.v.id; q.rang = r.v.rang; q.rare = r.v.rare; prevoir(); }
+  if (q?.genre === 'rare' && !q.tenue) { const r = P.rares.shift() || { rang: q.rang, rare: q.rare }; if (!r.v) { r.v = choisir(r.rang, r.rare, [P.duJour]); O.charger(r.v.rang, r.v.look); } q.tenue = r.v.look; q.vid = r.v.id; q.rang = r.v.rang; q.rare = r.v.rare; prevoir(); }
   if (q && !q.tenue) { let L = P.troupe[q.rang]; const vus = P.derniers || (P.derniers = []), neufs = L.filter((t) => !vus.includes(nomPerso(q.rang, t))); if (neufs.length) L = neufs; else if (L.length > 1) L = L.filter((t) => nomPerso(q.rang, t) !== vus.at(-1)); q.tenue = L[Math.floor(q.sort * L.length) % L.length]; vus.push(nomPerso(q.rang, q.tenue)); if (vus.length > 3) vus.shift(); } return q;
 }
 export const tenueDe = (q) => costumer(q).tenue;
 
-export function toucher(doigt) { if (P?.phase === 'chute' && (P.face ? P.tour.tFin > .2 : P.recul.t > RECUL.passe)) return O.finir(P), P.phase = 'fini'; if (doigt && P?.hote && P.appris !== null) { P.doigt = { e: 0 }; if (P.attend) return void (P.elan = 0); } if (P?.attend) demarrer(true); }
+export function toucher(doigt) { if (P?.phase === 'chute' && (P.face ? P.tour.tFin > .2 : P.recul.t > RECUL.passe)) return O.finir(P), P.phase = 'fini'; reprendre(); if (doigt && P?.hote && P.appris !== null) { P.doigt = { e: 0 }; if (P.attend) return void (P.elan = 0); } if (P?.attend) demarrer(true); }
 export function relever(px) {
   const d = P?.doigt; if (!d) return; P.doigt = null; if (px === undefined || d.e > 10 || P.pause || P.phase !== 'jeu' || P.appris === null) return; if (P.appris) P.appris = 0; const m = P.tour, x = borne((px - scene.l / 2) / (scene.s * scene.cam.z), -TOUR.bord + .4, TOUR.bord - .4), c = P.hote;
   m.L.forEach((q, i) => { const e = scene.etatDe(q.id); e.retard.push({ t: i * .04, f: -5, ola: 1.1, joie: .9 }); }); Son.jouer('neige', { v: .35, r: 1.4 }); Son.voix(m.L.at(-1).rang, { v: .4, r: 1.15, delai: .05 }); Son.vibrer(0); if (!P.attend) { P.appel = { x, t: 0 }; if (!P.lache || !m.chutes.includes(c) || c.etat !== 'vole') P.souris = x; return; }      // il lui tombe dans les bras : pendant ce temps-là, un appui de plus n'écarte pas l'iceberg
@@ -57,11 +58,17 @@ function attendreGeste(m, dt) {
   if (dt > 0) m.V = (m.X - x0) / dt * .4; P.montre = vers(P.montre ?? 1, A ? 0 : 1, dt, A ? 14 : 6); O.guider(a, P.montre);      // la main d'exemple tient vraiment l'iceberg
   if (!c) return; if (P.lache) { c.x0 = vers(c.x0, A.x, dt, 6); if (Math.abs(m.X - A.x) < .12 && Math.abs(c.x0 - A.x) < .5) return demarrer(true); } const s = m.sommet(); c.r = c.tA - m.tm; c.x = c.x0; c.y = s.y + ANIMAUX[c.rang].hauteur * .36 + c.v * c.r;
 }
-export function glisser(dx) { if (!P || P.pause || P.phase !== 'jeu') return; if (P.attend && Math.abs(P.elan = (P.elan || 0) + dx) > 6) demarrer(); if (P.gel > 0 && !P.face) P.gel = 0; if (P.doigt) P.doigt.e += Math.abs(dx); compris(dx); if (!P.doigt || P.doigt.e > 10) P.souris = null; P.tour.bouger(dx / (scene.s * scene.cam.z) * 1.15); }
-export function viser(x) { if (P && P.phase === 'jeu') { P.souris = borne((x - scene.l / 2) / (scene.s * scene.cam.z), -TOUR.bord, TOUR.bord); if (P.attend) demarrer(); compris(x - (P.xs ?? x)); P.xs = x; } }
-export function clavier(sens) { if (P) { P.touche = sens; if (sens) P.souris = null; } if (sens && P?.attend) demarrer(); if (sens && P) compris(99); }
+export function glisser(dx) { if (!P || P.pause || P.phase !== 'jeu') return; reprendre(); if (P.attend && Math.abs(P.elan = (P.elan || 0) + dx) > 6) demarrer(); if (P.gel > 0 && !P.face) P.gel = 0; if (P.doigt) P.doigt.e += Math.abs(dx); compris(dx); if (!P.doigt || P.doigt.e > 10) P.souris = null; P.tour.bouger(dx / (scene.s * scene.cam.z) * 1.15); }
+export function viser(x) { if (P && P.phase === 'jeu') { reprendre(); P.souris = borne((x - scene.l / 2) / (scene.s * scene.cam.z), -TOUR.bord, TOUR.bord); if (P.attend) demarrer(); compris(x - (P.xs ?? x)); P.xs = x; } }
+export function clavier(sens) { if (sens) reprendre(); if (P) { P.touche = sens; if (sens) P.souris = null; } if (sens && P?.attend) demarrer(); if (sens && P) compris(99); }
 export const SOUFFLE = .75;
-export function souffler() { if (P) { P.gel = SOUFFLE; P.vitesse = 0; } }
+export function souffler() { if (P && !P.calme) { P.gel = SOUFFLE; P.vitesse = 0; } }
+export function redresser() {
+  const m = P?.tour; if (!m?.redresser()) return false; Object.assign(P, { phase: 'jeu', pause: false, gel: 1e9, vitesse: 0, calme: true, arrive: 0, pluie: false, recul: null, reste: null, vus: 0, touche: 0, souris: null, sifflet: null, hote: null, appris: null, ruban: null, but: 0, dejaRecord: true, astres: [], colle: 0, vise: undefined, vy: 0, vx: 0, dx: 0, pan: 0, restes: [], coeur: 0, rouge: 0 }); m.etoiles = 0;
+  const haut = m.L.length - 1, R = new Map(m.placer(Math.max(0, haut - 14)).map((r) => [r.i, r])); scene.vider(true); fond.nu = true; m.L.forEach((q, i) => { const e = scene.etatDe(q.id), k = haut - i, c = i % 2 ? 1 : -1; e.peur = 0; e.joie = 1.4; e.ola = 1; const r = R.get(i); if (r) { e.recale = { x: r.x + c * 2.7, y: Math.max(-2.2 - k * .25, r.y - 7 - k * .1), a: c * -.8 }; e.retard.push({ t: .3 + (14 - k) * .03, f: 6, joie: 1 }); } });
+  Son.cran(m.cran); Son.fete(0, .1); Son.relancer(P.carte, true); Son.etouffer(0); Son.jouer('sauve', { v: .8 }); [0, 1, 2].forEach((k) => Son.voix(k, { v: .4, delai: .1 + k * .1, r: 1.1 })); Son.vibrer(2); return true;
+}
+const reprendre = () => { if (!P?.calme) return; P.calme = false; P.gel = .15; O.main(false); };      // le doigt est là : ça repart
 function demarrer(tape) {
   if (P.face) return O.pret(); P.attend = false; P.tour.V = 0; P.appris = 0; const c = P.hote; if (c) { P.tour.xPrec = c.x0; const e = P.etats.get(c.id); if (e) { e.ne = 0; P.libres.push({ x: c.x, y: (e.yv ?? c.y) + ANIMAUX[c.rang].hauteur * .75, t: 0 }); } Son.voix(c.rang, { v: .4, r: 1.1 }); }
   if (tape) O.guider(null); else compris(99); }
@@ -92,7 +99,7 @@ function evenement(e, d) {
   }
   else if (e === 'plouf') { if (P.face ? (P.ploufs = (P.ploufs || 0) + 1) < 14 : scene.visible(0, 1)) { P.vus = (P.vus || 0) + 1; scene.plouf(d.x, P.face ? .7 + d.rang * .3 : d.rang === GEANT ? 1.9 : P.vus < 4 ? .6 : .28); } if (d.rang === GEANT && P.arrive && P.vus > 4 && !P.face) { scene.houle = 1; scene.houleSens = Math.sign(d.x) || 1; scene.remous = { t: scene.t, x: d.x }; Son.jouer('plouf', { v: 1, r: .62, min: 0 }); Son.vibrer(3); }      // la baleine arrive la dernière : la vague fait sauter tous les nageurs
     const t = performance.now(); if (t - (P.dernierPlouf || 0) > 75) { P.dernierPlouf = t; Son.jouer('plouf', { r: 1.2 - d.rang * .1 + alea(-.06, .06), min: 0, pan: pan(d.x) }); Son.vibrer(1); } scene.nager(d.rang, tenueDe(d), d.x, m.corps.find((c) => c.id === d.id)?.ampleur); fond.agite = 1; }
-  else if (e === 'perdu') { P.phase = 'chute'; P.camY0 = scene.cam.y; if (!P.face) O.main(false); if (P.mode === 'solo' || P.mode === 'potes') accrocher(m); Son.arreterBande(); Son.jouer('chute', { v: .9 }); Son.jouer('craque', { v: 1 }); Son.vibrer(2); scene.secousse = .28; for (const c of m.corps) { scene.etatDe(c.id).peur = 9; if (c.rang === GEANT) c.ampleur = m.L.find((q) => q.id === c.id)?.ampleur; } P.gel = m.score ? .26 : .12; if (!P.face) { m.gFin = Math.min(m.gFin, Math.max(40, m.hFin / 4.8)); avalanche(m); reculer(m); } O.perdu(); }      // le seul arrêt sur image du jeu : clic, la photo de la catastrophe, et le temps de voir l'un d'eux s'accrocher à un nuage. On tombe toujours aussi vite : de 20, une seconde et quart ; de 100 et plus, trois secondes de ciel
+  else if (e === 'perdu') { P.phase = 'chute'; P.camY0 = scene.cam.y; if (!P.face) O.main(false); if (!P.suite && (P.mode === 'solo' || P.mode === 'potes')) accrocher(m); P.coupable = P.mode === 'solo' && !P.suite ? coupable(m) : null; Son.arreterBande(); Son.jouer('chute', { v: .9 }); Son.jouer('craque', { v: 1 }); Son.vibrer(2); scene.secousse = .28; for (const c of m.corps) { scene.etatDe(c.id).peur = 9; if (c.rang === GEANT) c.ampleur = m.L.find((q) => q.id === c.id)?.ampleur; } P.gel = m.score ? .26 : .12; if (!P.face) { m.gFin = Math.min(m.gFin, Math.max(40, m.hFin / 4.8)); avalanche(m); reculer(m); } O.perdu(); }      // le seul arrêt sur image du jeu : clic, la photo de la catastrophe, et le temps de voir l'un d'eux s'accrocher à un nuage. On tombe toujours aussi vite : de 20, une seconde et quart ; de 100 et plus, trois secondes de ciel
 }
 const RECUL = { monte: .33, photo: .42, passe: .46, tient: .85 }, LOIN = .34;      // LOIN : le recul s'arrête là, on reconnaît encore ceux du haut ; au-delà, c'est le bas qui rapetisse
 function reculer(m) {
@@ -201,9 +208,10 @@ function dessinerBloc(dt) {
   const u = B.t, y = B.y + .3 + (u < .5 ? Math.sin(u * 6.28) * .8 : Math.max(0, u - .5) ** 1.7 * 1.5), bx = x + Math.sin(u * 1.5) * .35, k = Math.min(1, u * 2.4); ballon(bx + (B.nom === 'bonhomme' ? .22 : 0), y + (HAUTS[B.nom] || 1.1), 2.5 * borne((u - .25) * 2.6, 0, 1));
   g.save(); g.translate(sc.X(bx), sc.Y(y)); g.scale(.4 + .6 * k, .4 + .6 * k); dessinerLibre(g, B.nom, 2.1 * s, sc.amb, sc.t, { humeur: 'joie', bouche: .9 }); g.restore(); if (Math.random() < dt * 5) sc.part({ k: 'etoile', x: bx + alea(-.8, .8), y: y - .5, vx: 0, vy: -1, g: 1, r: .12, vie: .7, va: 3, coul: '#ffe27a', f: 1 }); if (u > 4.5) B.etat = 'fini';
 }
-function blocSuivant() { const B = P.bloc, n = LEGENDES[P.carte][1].find((v) => v > B.n && v > P.tour.score); P.bloc = n ? { n, nom: B.nom, libre: true, y: yDe(n), cote: -B.cote, image: B.image, t: 0, etat: 'attend' } : null; }
-const HAUTS = { bonhomme: 1.8, kitsune: 1.7, guimauve: 1.52, phenix: 1.4, empereur: 1.35 };      // chapeau, queues, crème : le ballon s'accroche plus haut
+function blocSuivant() { const B = P.bloc, n = !P.suite && LEGENDES[P.carte][1].find((v) => v > B.n && v > P.tour.score); P.bloc = n ? { n, nom: B.nom, libre: true, y: yDe(n), cote: -B.cote, image: B.image, t: 0, etat: 'attend' } : null; }
+const HAUTS = { bonhomme: 1.8, poney: 1.7, kitsune: 1.7, diplo: 1.3, guimauve: 1.52, phenix: 1.4, empereur: 1.35 };      // chapeau, queues, crème : le ballon s'accroche plus haut
 function ballon(x, y, large) {
+  if (fond.monde?.emporte) return void (large > 0 && fond.monde.emporte(fond, scene.g, scene.X(x), scene.Y(y + large * .30), large * 1.35 * scene.s, scene.t));
   const b = fond.im.montgolfiere || fond.im.lanterne || fond.im.colisnoel, sc = scene; if (!b || large <= 0) return; const voile = b === fond.im.colisnoel, c = voile ? .71 : 1, w = large * sc.s * (voile ? 1.2 : 1), h = w * c * b.height / b.width, X = sc.X(x) - w / 2, Y = sc.Y(y) - h * .86;
   if (voile) sc.g.drawImage(b, 0, 0, b.width, b.height * c, X, Y, w, h); else sc.g.drawImage(b, X, Y, w, h);
 }
@@ -228,7 +236,7 @@ export function jeu(dt) {
   }
   if (P.phase === 'jeu') {
     if (P.souris != null) m.bouger(borne(P.souris - m.cible, -16 * dt, 16 * dt)); if (P.touche) m.bouger(P.touche * 6.5 * dt);
-    if (!P.attend) P.duree += dt; const b = Son.mesure(); if (b !== null && !crit && P.vitesse > .95) { let u = (b * 4 - m.tm / TEMPS) % 1; if (u > .5) u--; if (u < -.5) u++; const e = u * TEMPS; if (Math.abs(e) < .012 || m.score) { if (!P.cale) P.ecart = e; P.cale = true; } if (P.cale) { let d = e - P.ecart; if (d > TEMPS / 2) d -= TEMPS; if (d < -TEMPS / 2) d += TEMPS; P.ecart += d * Math.min(1, dt * 2); m.tm += dt * borne(P.ecart * 1.2, -.06, .06); } else m.tm += borne(e * .3, -dt * .25, dt * .25); }     // les chutes arrivent pile sur la musique, dès la première ; l'horloge du son avance par à-coups, on suit donc sa moyenne
+    if (!P.attend && !P.calme) P.duree += dt; const b = Son.mesure(); if (b !== null && !crit && P.vitesse > .95) { let u = (b * 4 - m.tm / TEMPS) % 1; if (u > .5) u--; if (u < -.5) u++; const e = u * TEMPS; if (Math.abs(e) < .012 || m.score) { if (!P.cale) P.ecart = e; P.cale = true; } if (P.cale) { let d = e - P.ecart; if (d > TEMPS / 2) d -= TEMPS; if (d < -TEMPS / 2) d += TEMPS; P.ecart += d * Math.min(1, dt * 2); m.tm += dt * borne(P.ecart * 1.2, -.06, .06); } else m.tm += borne(e * .3, -dt * .25, dt * .25); }     // les chutes arrivent pile sur la musique, dès la première ; l'horloge du son avance par à-coups, on suit donc sa moyenne
   }
   if (P.attend && !P.face) attendreGeste(m, dt); else if (P.hote && P.appris != null && P.phase === 'jeu') { if (P.appel) P.appel.t += dt; P.montre = vers(P.montre ?? 1, P.doigt || (P.appel && P.appel.t < 2.2) ? 0 : 1, dt, 9); O.guider(null, P.montre); }      // il joue en tapotant : la main ne revient lui montrer le glissé que s'il s'arrête
   const du = dt * P.vitesse, n = Math.ceil(du / PAS - .02); for (let i = 0; i < n; i++) m.pas(du / n);      // toute la durée de l'image est jouée, en pas égaux : aucun reste, donc aucune image en avance ou en retard
@@ -242,7 +250,7 @@ export function jeu(dt) {
   if (f?.k > 0 && (som || !f.passe)) sc.ruban(f.y, f.passe ? 1 : f.k, som ? presRecord(m) : 0, f.passe ? 1 - f.k : 0, f.x);      // il reste tendu quand tout tombe : on voit, et la photo montre, de combien on l'a raté
   if (P.phase !== 'fini') { sc.auLoin(sc.cam.x, P.bloc?.y || 0, () => dessinerBloc(dt)); sc.auLoin(sc.cam.x, P.perche?.y || 0, () => dessinerPerche(dt, som)); }
   sc.glace(borne(-m.V * .012, -.12, .12) + (vivant && m.ancre < 0 ? m.th * .10 : 0), Math.sin(sc.t * 1.6) * .035, m.surGlace || !vivant ? m.X + P.colle : P.xGlace || 0); if (m.surGlace) P.xGlace = m.X + P.colle;
-  if (som) { dessinerTour(m, dt, la, som, crit); dessinerChutes(m, dt, som); guirlandes(m); } else { for (const c of m.chutes) filer(c, null); dessinerPlongeon(m.corps, dt); if (P.phase !== 'fini') dessinerReste(dt); } if (P.restes.length) finirPlongeon(dt);
+  if (som) { dessinerTour(m, dt, la, som, crit); dessinerChutes(m, dt, som); guirlandes(m); } else { for (const c of m.chutes) filer(c, null); dessinerPlongeon(m.corps, dt); suivreCoupable(); if (P.phase !== 'fini') dessinerReste(dt); } if (P.restes.length) finirPlongeon(dt);
   sc.dessinerNageurs(dt); sc.eau(); sc.particules(); if (som) danger(m, crit, dt); else P.rouge = vers(P.rouge || 0, 0, dt, 14);
   if (P.phase === 'chute' && P.arrive && (P.face || P.pluie)) { P.phase = 'fini'; O.finir(P); }
 }
@@ -251,7 +259,7 @@ function camera(m, som, dt, crit) {
   const c = scene.cam, sc = scene;
   if (som) {
     const vue = sc.h / sc.s, pied = m.surGlace ? GLACE.surface - 1.7 : m.yAncre - 1.9, etage = P.face ? 0 : (m.haut - ETAGE) / 6, air = vue * .63, droite = m.yAncre + m.M.H - pied, z = P.face ? borne(vue * .60 / (som.y - pied + 1.2), .60, 1.02) : borne(vue * .60 / (droite + 1.2), .60 - etage * .15, 1.02 - Math.min(1, m.stats.geants / 4) * .32); if (!crit) P.z = vers(P.z, z, dt, 2.2); c.z = vers(c.z, P.z, dt, 4);
-    const demi = vue / 2 / c.z, bas = pied - (P.face ? .12 : .12 + Math.min(1, m.stats.geants / 2) * .14) * vue / c.z, haut = som.y - (P.face ? demi * .22 : demi - air), milieu = Math.max(bas + demi, P.face ? haut : Math.min(haut, m.yAncre + demi * .82)), y0 = Math.max(0, milieu - (sc.yEau - sc.h / 2) / sc.s), y = P.vise = vers(P.vise ?? y0, y0, dt, 11); P.vy = (P.vy || 0) + ((y - c.y) * 46 - (P.vy || 0) * 13.6) * dt; c.y += P.vy * dt; const dl = sc.l / 2 / sc.s / c.z - 1.25; const xv = m.X + P.colle; if (P.socle !== m.ancre) { if (P.socle !== undefined) P.pan = (P.pan || 0) + (P.xv - xv) * .10; P.socle = m.ancre; } P.xv = xv; P.pan = vers(P.pan || 0, Math.sign(som.x) * Math.max(0, Math.abs(som.x + Math.sin(m.th) * 1.2 - xv * .10) - dl), dt, 5); P.vx = (P.vx || 0) - (P.dx * 46 + (P.vx || 0) * 13.6) * dt; P.dx += P.vx * dt; c.x = xv * .10 + P.pan + P.dx;      // la part qui suit la glace est rigide : elle ne glisse pas sous le doigt
+    const demi = vue / 2 / c.z, bas = pied - (P.face ? .12 : .12 + Math.min(1, m.stats.geants / 2) * .14) * vue / c.z, haut = som.y - (P.face ? demi * .22 : demi - air), milieu = Math.max(bas + demi, P.face ? haut : Math.min(haut, m.yAncre + demi * .82)), y0 = Math.max(0, milieu - (sc.yEau - sc.h / 2) / sc.s), y = P.vise = vers(P.vise ?? (P.calme ? (c.y = Math.max(0, y0 - 9), y0) : y0), y0, dt, 11); P.vy = (P.vy || 0) + ((y - c.y) * 46 - (P.vy || 0) * 13.6) * dt; c.y += P.vy * dt; const dl = sc.l / 2 / sc.s / c.z - 1.25; const xv = m.X + P.colle; if (P.socle !== m.ancre) { if (P.socle !== undefined) P.pan = (P.pan || 0) + (P.xv - xv) * .10; P.socle = m.ancre; } P.xv = xv; P.pan = vers(P.pan || 0, Math.sign(som.x) * Math.max(0, Math.abs(som.x + Math.sin(m.th) * 1.2 - xv * .10) - dl), dt, 5); P.vx = (P.vx || 0) - (P.dx * 46 + (P.vx || 0) * 13.6) * dt; P.dx += P.vx * dt; c.x = xv * .10 + P.pan + P.dx;      // la part qui suit la glace est rigide : elle ne glisse pas sous le doigt
   } else if (!P.face) {
     const T = Math.sqrt(2 * m.hFin / m.gFin), bas = -(sc.yEau - sc.h * .575) / sc.s, k = m.tFin / T / .7, G = P.recul, r = calme.matches ? 1 : borne(G.t / RECUL.monte, 0, 1), w = borne(m.tFin / T * 4, 0, 1), e = c.loin = (1 - (1 - r) ** 3) * (1 - w * w * (3 - 2 * w)); G.t += dt; if (G.t > RECUL.photo && !G.pris) { G.pris = true; O.photo(); } if (k >= 1 && !P.arrive) P.arrive = m.tFin; const u = P.arrive ? m.tFin - P.arrive : 0; P.pluie = m.tFin > T;
     G.z0 = vers(G.z0, 1, dt, 5 * Math.min(1, m.tFin * 2.5)); c.z = G.z0 ** (1 - e) * G.z ** e; c.courbe = G.courbe * (.7 + .3 * Math.min(1, G.t / RECUL.tient));
@@ -338,6 +346,13 @@ function dessinerChutes(m, dt, som) {
     sc.animal({ rang: c.rang, tenue: tenueDe(c), x, y: c.saut && vole ? e.yv : y, a: c.a, ampleur: c.ampleur, libre: true }, e); if (c.pile) empiler(c, x, y, c.a, som);
   }
   if (P.etats.size > 24) for (const id of P.etats.keys()) if (!m.chutes.some((c) => c.id === id || c.pile?.some((q) => q.id === id))) P.etats.delete(id);
+}
+export function coupable(m) {
+  if (m.score < COUPABLE.des) return null; let q = null, a = 0, b = 0; for (let i = Math.max(1, m.ancre + 1); i < m.L.length; i++) { const x = m.L[i].dx * m.sensFin; if (x > a) { b = a; a = x; q = m.L[i]; } else if (x > b) b = x; }
+  const c = a > COUPABLE.ecart && a - b > COUPABLE.avance && m.corps.find((k) => k.id === q.id); return c ? { c, vid: q.vid, rang: c.rang, x: 0, y: 0, r: 0 } : null;
+}
+function suivreCoupable() {
+  const K = P.coupable, c = K?.c, sc = scene; if (!c || c.mouille) return; const p = sc.recul(c.x + (c.lache?.x || 0), c.y + (c.lache?.y || 0)), z = sc.cam.z, h = sc.h / 2; K.x = (sc.l / 2 + (p.x - sc.cam.x) * sc.s * z) / sc.l; K.y = (h + (sc.yEau - (p.y - sc.cam.y) * sc.s - h) * z) / sc.h; K.r = ANIMAUX[c.rang].diametre * .62 * (c.ampleur || 1) * p.k * sc.s * z / sc.l; entourer(K.x, K.y, K.r);
 }
 function dessinerPlongeon(corps, dt) {
   const sc = scene, n = sc.cam.loin > .3 ? corps.length - 14 : 0; for (let i = n; i-- > 0;) { const c = corps[i]; if (c.mouille || !sc.visible(c.y, 3)) continue; const p = sc.recul(c.x, c.y); sc.petit(c.rang, tenueDe(c), p.x, p.y, c.a + p.a, p.k, c.ampleur); }      // la grande vue : deux cents doudous d'un coup, tous ceux du bas en une image chacun, du haut vers le bas pour qu'on voie toutes les têtes

@@ -1,13 +1,14 @@
 import { videoUtile } from './donnees.js';
 import * as Son from './audio.js';
+import * as Portail from './portail.js';
 const VRAIS = { ios: '', android: '' }, ESSAI = { ios: '', android: '' };
 const dansApp = !!window.Capacitor?.isNativePlatform?.(), os = window.Capacitor?.getPlatform?.(), local = !dansApp && ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('pubs');
 const CACHE = 'iceberg.videoEssai', lire = (f) => { try { return f(); } catch { return null; } };
 export const enEssai = () => !!lire(() => window.IcebergBords?.essai?.()) || !!lire(() => sessionStorage.getItem(CACHE));
-export function essayer() { if (!active() || enEssai()) return false; lire(() => sessionStorage.setItem(CACHE, '1')); chargee = echecs = 0; change(); auRepos(); return true; }      // la vraie vidéo déjà prête est oubliée ; le greffon la remplace
+export function essayer() { if (Portail.actif || !active() || enEssai()) return false; lire(() => sessionStorage.setItem(CACHE, '1')); chargee = echecs = 0; change(); auRepos(); return true; }      // la vraie vidéo déjà prête est oubliée ; le greffon la remplace
 const greffon = () => (dansApp && window.Capacitor.isPluginAvailable?.('IcebergPubs') ? window.Capacitor.Plugins.IcebergPubs : null), numero = () => (enEssai() ? ESSAI : VRAIS)[os];
 let chargee = 0, charge = false, enCours = 0, passage = 0, dernier = -1e9, echecs = 0, raison = '', minuteur = 0, libre = () => false, change = () => {}, surprise = () => {}, ecoute = false;
-export const active = () => !!local || !!(greffon() && numero());
+export const active = () => !!local || Portail.videos() || !!(greffon() && numero());      // l'app, ou un site de jeux (portail.js)
 export const prete = () => !enCours && chargee > 0 && Math.abs(Date.now() - chargee) < 3300000;      // Google périme une vidéo au bout d'une heure
 export const enVideo = () => enCours > 0;
 export const etat = () => `vidéo ${enEssai() ? 'ESSAI' : 'réelle'} : ${!active() ? 'absente' : prete() ? 'prête' : charge ? 'en route' : raison || 'pas demandée'}`;
@@ -19,15 +20,15 @@ addEventListener('pointerdown', () => { if (minuteur) auRepos(); }, { capture: t
 async function charger() {
   minuteur = 0; if (document.hidden) return; const l = libre(); if (!l) { if (l === null) auRepos(); return; }      // `null` : pas maintenant, mais bientôt
   const attente = Math.min(600000, 20000 * 2 ** echecs) - (performance.now() - dernier); if (echecs && attente > 0) { minuteur = setTimeout(charger, attente); return; }      // rien à montrer, ou pas de réseau : on redemande de moins en moins souvent
-  if (!local && !ecoute) { ecoute = true; greffon().addListener?.('ouverte', ouverte); }
+  if (!local && !Portail.actif && !ecoute) { ecoute = true; greffon().addListener?.('ouverte', ouverte); }
   dernier = performance.now(); charge = true; const n = numero(); let ok = false, fini;
-  try { await Promise.race([local ? fausseRecherche() : greffon().preparer({ numero: n }), new Promise((_, non) => { fini = setTimeout(() => non('trop long'), 45000); })]); ok = n === numero(); } catch (e) { raison = String(e?.message || e).slice(0, 60); } finally { clearTimeout(fini); charge = false; }
+  try { await Promise.race([local ? fausseRecherche() : Portail.actif ? null : greffon().preparer({ numero: n }), new Promise((_, non) => { fini = setTimeout(() => non('trop long'), 45000); })]); ok = n === numero(); } catch (e) { raison = String(e?.message || e).slice(0, 60); } finally { clearTimeout(fini); charge = false; }
   if (ok) { chargee = Date.now(); echecs = 0; change(); } else { if (n === numero()) echecs++; auRepos(); }
 }
 export async function regarder(rideau, muet = false, tard = () => {}) {
   if (!prete()) { change(); auRepos(); return 'indispo'; }      // périmée pendant que la boutique restait ouverte : les boutons s'en vont, une autre se prépare
-  const n = (enCours = ++passage), t0 = performance.now(); let rendu = false; chargee = 0; Son.suspendre(true);
-  const montree = (async () => (local ? fausse() : greffon().montrer({ muet })))(), issue = new Promise((ok) => rideau?.addEventListener('pointerdown', () => { if (performance.now() - t0 > 5000) setTimeout(() => { rendu = true; ok({}); }, 1500); }));
+  const n = (enCours = ++passage), t0 = performance.now(); let rendu = false, lancee = false; chargee = 0; const taire = () => { lancee = true; Son.suspendre(true); if (rendu && !enCours) { enCours = n; surprise(); } }; if (!Portail.actif) taire();      // un site de jeux dit quand sa pub commence vraiment
+  const montree = (async () => (local ? fausse() : Portail.actif ? Portail.video(taire) : greffon().montrer({ muet })))(), issue = new Promise((ok) => { const lache = () => { if (Portail.actif && lancee) return; rendu = true; ok({}); }; rideau?.addEventListener('pointerdown', () => { if (performance.now() - t0 > 5000) setTimeout(lache, 1500); }); if (Portail.actif) setTimeout(lache, 30000); });
   montree.catch(() => ({})).then((r) => { if (!rendu) return; rentrer(n); if (r?.vu) tard(); });
   try { const r = await Promise.race([montree, issue]); return r.vu ? 'vu' : r.vu === false ? 'coupee' : 'indispo'; } catch (e) { raison = String(e?.message || e).slice(0, 60); return 'indispo'; } finally { rentrer(n); }
 }

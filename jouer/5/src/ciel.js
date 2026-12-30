@@ -7,9 +7,11 @@ export const HAUT = {
   sakura: ['#8f8ae0', '#c79ce8', '#f2a6da', '#ffaec0', '#ffbb98', '#ee8c9c', '#b064a8', '#5f3f90', '#2a2560', '#11133b'],
   aurore: ['#0b1835', '#12365a', '#17596f', '#1f7a80', '#23688c', '#254b8c', '#2a357c', '#1f2261', '#141648', '#0c0d33'],
   noel: ['#142063', '#1d3080', '#2c469c', '#4552ab', '#6a4fa3', '#7e4490', '#5b357f', '#382865', '#1e1a4a', '#0f0e35'],
+  foire: ['#0d3f5a', '#11526c', '#1b6a80', '#2f8290', '#4a7f9c', '#5a689c', '#544c86', '#3a3268', '#201f4c', '#0e1036'],
   bleu: ['#196dcb', '#2b86e0', '#4aa2ee', '#3f8fe6', '#3574d6', '#2f58bd', '#28409c', '#1d2b78', '#141c55', '#0c1138'],
   lagon: ['#167ab7', '#1f97c6', '#38b3c9', '#2f9cc6', '#2b7fbf', '#2c60ab', '#2a448f', '#1f2d70', '#151d50', '#0c1136'],
   bonbons: ['#9a62d6', '#b066d6', '#cf6fc4', '#e07fae', '#b766a8', '#84509a', '#573f8a', '#362f72', '#1f2156', '#10113a'],
+  jurassique: ['#1d6b55', '#2a8560', '#54ab68', '#8ccb70', '#c0e27c', '#ffdb92', '#f29a80', '#a8608c', '#4a3a80', '#151743'],
   volcan: ['#26111f', '#4a1a2c', '#74263a', '#8c3350', '#6e2f62', '#4c2a66', '#33235c', '#221a4a', '#17123a', '#0d0a28'],
   desert: ['#c46a74', '#d27f7c', '#dd9285', '#cf7f86', '#b1668a', '#8a4f8a', '#5f3b7c', '#3a2863', '#1f1a4a', '#100f35'],
   ville: ['#12153b', '#1f2158', '#2e2c74', '#433a90', '#573f98', '#553688', '#412a70', '#2b2058', '#191644', '#0d0d33'],
@@ -30,7 +32,7 @@ const LARGE = 1.28;      // assez large pour que les pieds des feuilles, coupés
 const nappes = new Map();
 function nappe(f, id, j, l) {
   const cle = `${id}|${j}|${Math.round(l)}`; let n = nappes.get(cle); if (n) { nappes.delete(cle); nappes.set(cle, n); return n; }
-  const im = f.im['strate' + (1 + j % 3)]; if (!im) return null; const w = Math.min(860, Math.round(l * LARGE * Math.min(1.7, devicePixelRatio || 1))), h = Math.round(w * im.height / im.width), m = Math.round(w * .05), t = document.createElement('canvas'), q = t.getContext('2d'); t.width = w; t.height = h; if (j % 2) { q.translate(w, 0); q.scale(-1, 1); } q.drawImage(im, 0, 0, w, h); q.setTransform(1, 0, 0, 1, 0, 0);
+  const im = f.im[f.monde?.nappe?.(j)] || f.im['strate' + (1 + j % 3)]; if (!im) return null; const w = Math.min(860, Math.round(l * LARGE * Math.min(1.7, devicePixelRatio || 1))), h = Math.round(w * im.height / im.width), m = Math.round(w * .05), t = document.createElement('canvas'), q = t.getContext('2d'); t.width = w; t.height = h; if (j % 2) { q.translate(w, 0); q.scale(-1, 1); } q.drawImage(im, 0, 0, w, h); q.setTransform(1, 0, 0, 1, 0, 0);
   const C = HAUT[id], c = C[Math.min(FEUILLES, j)], k = j > FEUILLES ? 1 + .12 * Math.sin(j * 1.7) : 1; q.globalCompositeOperation = 'multiply'; const d = q.createLinearGradient(0, 0, 0, h); d.addColorStop(0, mele(c, '#000022', .10)); d.addColorStop(.55, c); d.addColorStop(1, mele(c, '#ffffff', j < 5 ? .26 : .14)); q.fillStyle = d; q.fillRect(0, 0, w, h); if (k !== 1) { q.fillStyle = `rgba(0,0,30,${Math.max(0, 1 - k)})`; q.globalCompositeOperation = 'source-atop'; q.fillRect(0, 0, w, h); }
   if (j >= 4 || f.monde?.etoiles) { q.globalCompositeOperation = 'source-atop'; const r = hasard(j * 91 + 7), N = Math.max(f.monde?.etoiles || 0, Math.min(46, (j - 3) * 12)); for (let i = 0; i < N; i++) { const x = r() * w, y = r() * h * .72, p = w * (.0011 + r() * .0022); q.fillStyle = 'rgba(255,236,190,.16)'; q.beginPath(); q.arc(x, y, p * 3.2, 0, 7); q.fill(); q.fillStyle = '#fff4d6'; q.beginPath(); q.arc(x, y, p, 0, 7); q.fill(); } }
   q.globalCompositeOperation = 'destination-in'; q.save(); if (j % 2) { q.translate(w, 0); q.scale(-1, 1); } q.drawImage(im, 0, 0, w, h); q.restore();

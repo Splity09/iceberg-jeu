@@ -16,17 +16,17 @@ const pan = (x) => borne(x / 5, -.8, .8), vers = (a, b, dt, v) => a + (b - a) * 
 const novice = () => S.tutoP < 1;      // sa leçon à elle : la main d'exemple, tant que quatre bonnes pichenettes ne se sont pas suivies
 let couronne = null; image('ui/ic_couronne.webp').then((i) => { couronne = i; }).catch(() => {});
 
-export function lancer(mode = 'solo', { joueur = null, graine, best = 0, troupe, bloc = null }) {
-  const suite = P?.phase === 'fini', moi = statsDe(joueur, 'pichenette'), n = moi.parties - moi.avant, jour = mode === 'solo' ? duJour() : null;
-  P = { mode, joueur, graine, cible: 0, best, record: best, but: best, troupe, jour: jourISO(), carte: S.carte, creature: bloc, fanions: [], deja: [], gardes: [], prises: [], partis: [], pieces: 0, duree: 0, oisif: 0, phase: 'jeu', pause: false, attend: true, gel: 0, zoom: suite ? P.zoom : 0, phi: 0, g: null, leve: false, haut: 0, ciel: { vit: 0, v: 1 } };
+export function lancer(mode = 'solo', { joueur = null, graine, cible = 0, best: sien = 0, troupe, bloc = null }) {
+  const suite = P?.phase === 'fini', moi = statsDe(joueur, 'pichenette'), n = moi.parties - moi.avant, jour = mode === 'solo' ? duJour() : null, best = cible || sien;
+  P = { mode, joueur, graine, cible, best, record: sien, but: best, troupe, jour: jourISO(), carte: S.carte, creature: bloc, fanions: [], deja: [], gardes: [], prises: [], partis: [], pieces: 0, duree: 0, oisif: 0, phase: 'jeu', pause: false, attend: true, gel: 0, zoom: suite ? P.zoom : 0, phi: 0, g: null, leve: suite, haut: 0, ciel: { vit: 0, v: 1 } };
   const sorte = (q) => {
-    if (best && q.n === best + 1) q.or = true; if (q.rang === GEANT) return; if (bloc && q.n === bloc.n) { q.genre = 'legende'; q.rang = RANG; q.tenue = { f: bloc.nom }; return; }
+    if (best && q.n === best + 1 && !P?.suite) q.or = true; if (q.rang === GEANT) return; if (bloc && q.n === bloc.n) { q.genre = 'legende'; q.rang = RANG; q.tenue = { f: bloc.nom }; return; }
     if (q.genre !== 'rare') return; const v = jour && !jour.pris && !P.deja.length ? vedette(jour.id) : choisir(q.rang, q.rare, P.deja); P.deja.push(v.id); q.vid = v.id; q.rang = v.rang; q.rare = v.rare; q.tenue = v.look; P.gardes.push([v.rang, v.look, v.id]); O.charger(v.rang, v.look);
   };
   if (bloc) O.charger(RANG, { f: bloc.nom }); P.tour = new Tour(graine, evenement, { douceur: DOUCEUR, sorte });
   if (P.tour.lecon = novice()) P.tour.e = Math.sign(P.tour.e || 1) * .85;      // première tour : elle penche franchement, on voit pourquoi la main pousse de ce côté
   scene.vider(suite); scene.fixe = { y: 0 }; fond.nu = true; { const m0 = (scene.yEau - scene.h / 2) / scene.s; scene.but = altitude(LUNE) + m0; scene.arc = altitude(ARC) + m0 + SUR_ARC * scene.h / scene.s; } fond.eveil = fond.eveilArc = -1; fond.agite = 0; Son.cran(0); Son.fete(0, .1); Son.relancer(S.carte, true); Son.etouffer(0);
-  P.tour.L.forEach((q, i) => { const e = scene.etatDe(q.id); e.tombe = { t: -i * .045, y: 3 + i * .5 }; }); Son.jouer('ola', { v: .35, min: 0 });      // ils pleuvent les uns sur les autres : une demi-seconde, et la tour est là
+  P.tour.L.forEach((q, i) => { const e = scene.etatDe(q.id); e.tombe = { t: -i * .045, y: 8 }; }); Son.jouer('ola', { v: .35, min: 0 });      // ils pleuvent les uns sur les autres : une demi-seconde, et la tour est là
   return P;
 }
 function costumer(q) {
@@ -52,6 +52,10 @@ export function relever(x = null, t = performance.now()) {
 }
 export function clavier(s, t = .08) { if (P && !P.pause && P.phase === 'jeu') partir(s, t); }
 function partir(s, t, part = 1) { if (P.g) P.g.fait = true; P.gel = 0; P.attend = false; P.oisif = 0; P.vif = vivacite(t) * part; P.tour.chiper(s, t, part); }
+export function redresser() {
+  const m = P?.tour; if (!m?.redresser()) return false; for (const q of m.L) q.or = false; Object.assign(P, { phase: 'jeu', pause: false, attend: true, but: 0, oisif: 0, gel: 0, arrive: false, pluie: false, eau: 0, g: null, montre: 0, partis: [], haut: 0, ciel: { vit: 0, v: 1 } });
+  scene.mesurer(); scene.vider(true); scene.fixe = { y: 0 }; fond.nu = true; fond.agite = 0; Son.cran(0); Son.fete(feteDe(m.score), .3); Son.relancer(P.carte, true); Son.etouffer(0); m.L.forEach((q, i) => { const e = scene.etatDe(q.id); e.peur = 0; e.joie = 1.4; e.ola = 1; e.tombe = { t: -i * .045, y: 8 }; }); Son.jouer('sauve', { v: .8 }); Son.vibrer(2); return true;
+}
 export const SOUFFLE = .9;
 export function souffler() { if (P && P.phase === 'jeu' && !P.attend) P.gel = SOUFFLE; }
 
@@ -81,7 +85,7 @@ function finir() { if (P.phase === 'fini') return; P.phase = 'fini'; O.finir(P);
 
 export function jeu(dt) {
   if (!P) return; const m = P.tour, sc = scene; if (P.phase === 'jeu') { P.oisif += dt; if (P.gel > 0) P.gel -= dt; else if (!P.attend) { m.avancer(dt); P.duree += dt; } }
-  else if (P.gel > 0) P.gel -= dt; else { m.avancer(dt * plonger(dt)); if (P.phase === 'chute' && m.tFin > (P.arrive ? .35 : 1.05)) finir(); }
+  else if (P.gel > 0) P.gel -= dt; else { m.avancer(dt * plonger(dt)); if (!P.prise && P.phase === 'chute') { P.prise = true; O.prise(); } if (P.phase === 'chute' && m.tFin > (P.arrive ? .35 : 1.05)) finir(); }
   if (P.phase === 'jeu') monter(m, P.gel > 0 ? 0 : dt); sc.fixe.y = P.haut; fond.agite *= Math.exp(-dt * 1.4);
   sc.maj(P.gel > 0 && P.phase !== 'jeu' ? dt * .05 : dt); sc.effacer(); cadrer(dt); sc.dessinerFond(); sc.debut();
   const bob = Math.sin(sc.t * 1.3) * .035, vivant = m.etat !== 'perdu'; P.phi = vers(P.phi, vivant ? -m.e * .028 : 0, dt, 9); nuage(false, bob); sc.glace(P.phi, bob, m.pied * .25); nuage(true, bob); if (P.leve) sc.dessinerNageurs(dt);
@@ -109,7 +113,7 @@ function nuage(devant, bob) {
 function mer() { const sc = scene, y = P.haut / sc.cam.z; sc.cam.y += y; sc.debut(); sc.eau(); sc.cam.y -= y; sc.debut(); }
 const ZMAX = 1.10;
 function cadrer(dt) {
-  const sc = scene, m = P.tour; let H = 0; for (const q of m.L) H += epaisseur(q); for (const a of m.V) H += epaisseur(a.q); if (m.etat !== 'perdu') P.haute = P.haute ? vers(P.haute, H, dt, 1.4) : H;
+  const sc = scene, m = P.tour; if (P.phase === 'fini' && P.eau0) sc.yEau = vers(sc.yEau, Math.min(P.eau0, sc.h * .745), dt, 6); let H = 0; for (const q of m.L) H += epaisseur(q); for (const a of m.V) H += epaisseur(a.q); if (m.etat !== 'perdu') P.haute = P.haute ? vers(P.haute, H, dt, 1.4) : H;      // eau0 : la troupe qui barbote reste au-dessus du bilan
   const libre = sc.yEau - (sc.haut + 14 + Math.min(sc.l * .2, sc.h * .105)), z = Math.min(ZMAX, libre / ((GLACE.surface + P.haute + .9) * sc.s)); P.zoom = P.zoom ? vers(P.zoom, z, dt, 2.2) : z; sc.cam.x = 0; sc.cam.z = P.zoom; sc.cam.y = (sc.yEau - sc.h / 2) * (1 / P.zoom - 1) / sc.s;
 }
 function tour(m, dt, bob) {
@@ -124,7 +128,7 @@ function tour(m, dt, bob) {
     const d = q.rang === GEANT ? BALEINE : 1; r.y += bob - tasse; tasse += e.s * epaisseur(q) * .5; if (q.genre) sc.lueur(r.x, r.y, ANIMAUX[q.rang].diametre * .95, .75 + .15 * Math.sin(sc.t * 4));
     sc.animal({ rang: q.rang, tenue: q.tenue, x: r.x, y: r.y, a: r.a, e: d }, e); e.vu = { x: r.x, y: r.y, a: r.a }; if (q.or) coiffer(q, r, e);
   });
-  if (u > 0) { const q = costumer(arrive.q), e = sc.etatDe(q.id), h = epaisseur(q), ciel = sc.milieu + sc.h / 2 / sc.s / sc.cam.z + 1.6, y1 = haut.y + h / 2 + m.assise(q, h) + bob - tasse, r = { x: haut.x + (1 - u) * arrive.q.cote * .9, y: lerp(ciel, y1, u ** 1.7), a: (1 - u) * arrive.q.cote * -.25 }; sc.vivre(e, r, dt, { cible: haut }); e.humeur = 'joie'; e.bouche = .8; e.bras = 1.05 + Math.sin(sc.t * 24) * .15; e.sy = 1.05; e.sx = .97; if (q.genre) sc.lueur(r.x, r.y, ANIMAUX[q.rang].diametre * .95, .8); sc.animal({ rang: q.rang, tenue: q.tenue, x: r.x, y: r.y, a: r.a, e: q.rang === GEANT ? BALEINE : 1, libre: true }, e); if (q.or) coiffer(q, r, e); }
+  let pile = 0; for (const arrive of m.V) { const u = borne((arrive.t - POUCE.retour + .5) / .5, 0, 1); if (u <= 0) continue; const q = costumer(arrive.q), e = sc.etatDe(q.id), h = epaisseur(q), ciel = sc.milieu + sc.h / 2 / sc.s / sc.cam.z + 1.6, y1 = haut.y + pile + h / 2 + m.assise(q, h) + bob - tasse, r = { x: haut.x + (1 - u) * arrive.q.cote * .9, y: lerp(ciel, y1, u ** 1.7), a: (1 - u) * arrive.q.cote * -.25 }; pile += h; sc.vivre(e, r, dt, { cible: haut }); e.humeur = 'joie'; e.bouche = .8; e.bras = 1.05 + Math.sin(sc.t * 24) * .15; e.sy = 1.05; e.sx = .97; if (q.genre) sc.lueur(r.x, r.y, ANIMAUX[q.rang].diametre * .95, .8); sc.animal({ rang: q.rang, tenue: q.tenue, x: r.x, y: r.y, a: r.a, e: q.rang === GEANT ? BALEINE : 1, libre: true }, e); if (q.or) coiffer(q, r, e); }
 }
 function coiffer(q, r, e) { if (!couronne) return; const sc = scene, g = sc.g, F = ANIMAUX[q.rang], d = q.rang === GEANT ? BALEINE : 1, w = 1.05 * sc.s * (1 + .04 * Math.sin(sc.t * 5)), h = w * couronne.height / couronne.width; g.save(); g.translate(sc.X(r.x), sc.Y(r.y)); g.rotate(-r.a); g.drawImage(couronne, -w / 2, -F.hauteur * d * .47 * sc.s * e.sy - h * .72, w, h); g.restore(); }
 function partis(dt) {

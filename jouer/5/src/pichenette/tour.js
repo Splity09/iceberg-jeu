@@ -1,5 +1,6 @@
 import { ANIMAUX, BALEINE, GEANT, GLACE, POUCE, TASSE, TOUR, creerPioche, hasard } from './regles.js';
 export const PAS = 1 / 240;
+const REPRISE = .4;      // remise debout : cette part de la hauteur ne durcit plus la partie
 const borne = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 export const largeurDe = (q) => ANIMAUX[q.rang].diametre * (q.rang === GEANT ? BALEINE : 1);
 export const epaisseur = (q) => ANIMAUX[q.rang].hauteur * (q.rang === GEANT ? BALEINE : 1) * TASSE;
@@ -14,7 +15,7 @@ export class Tour {
   }
   suivant() { const q = this.pioche(); q.id = q.n; q.cote = this.des() < .5 ? -1 : 1; this.sorte?.(q); return q; }
   get hauteur() { let h = 0; for (const q of this.L) h += epaisseur(q); return h; }
-  elan(H = this.hauteur) { const n = this.score; return (lerp(TOUR.elan[0], TOUR.elan[1], 1 - Math.exp(-n / TOUR.plein)) + Math.max(0, n - TOUR.loin) * TOUR.suite) * Math.sqrt(TOUR.haut / Math.max(TOUR.bas, H)) * this.aide(1); }
+  elan(H = this.hauteur) { const n = this.score - (this.rendu || 0); return (lerp(TOUR.elan[0], TOUR.elan[1], 1 - Math.exp(-n / TOUR.plein)) + Math.max(0, n - TOUR.loin) * TOUR.suite) * Math.sqrt(TOUR.haut / Math.max(TOUR.bas, H)) * this.aide(1); }
   aide(k) { return lerp(this.douceur[k], 1, borne((this.score - TOUR.doux[0]) / TOUR.doux[1], 0, 1)); }      // la douceur s'efface en montant : le record d'une première partie reste battable
   partir() { if (this.etat === 'attend') this.etat = 'jeu'; }
   chiper(s, t, part = 1) {
@@ -44,7 +45,8 @@ export class Tour {
   sommet() { const H = Math.max(1, this.hauteur); return { x: this.x(H, H), y: GLACE.surface + Math.max(0, this.tombe) + H }; }
   perdre() {
     this.etat = 'perdu'; this.tFin = 0; const s = Math.sign(this.e) || 1, H = this.hauteur, R = this.placer(); this.sens = s;
-    this.corps = this.L.map((q, i) => { const r = R[i], k = r.y - GLACE.surface; return { ...q, x: r.x, y: r.y, a: r.a, vx: s * (1.2 + k * .62), vy: 1.2 - i * .1 + (i * .618 % 1) * 1.6, va: -s * (1 + (i * .382 % 1) * 4), mouille: false }; }); this.dire('perdu');
+    this.corps = this.L.map((q, i) => { const r = R[i], k = r.y - GLACE.surface; return { ...q, x: r.x, y: r.y, a: r.a, vx: (s * (1 + k * .28) - r.x) / Math.sqrt((2 * k + 1) / 30), vy: 1.2 - i * .1 + (i * .618 % 1) * 1.6, va: -s * (1 + (i * .382 % 1) * 4), mouille: false }; }); this.dire('perdu');
   }
+  redresser() { if (this.etat !== 'perdu') return false; this.etat = 'attend'; this.v = this.pied = this.lisse = this.tombe = this.vt = this.tFin = this.serie = 0; this.rendu = this.score * REPRISE; this.garde = this.corps = null; this.chaud = this.lecon = false; for (const a of this.V.splice(0)) this.L.push(a.q); this.e = TOUR.pente * (this.e < 0 ? 1 : -1); return true; }
   tomber(h) { this.tFin += h; for (const c of this.corps) { if (c.mouille) continue; c.vy -= 30 * h; c.x += c.vx * h; c.y += c.vy * h; c.a += c.va * h; if (c.y < -.1) { c.mouille = true; this.dire('plouf', c); } } }
 }
