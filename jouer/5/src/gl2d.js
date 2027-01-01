@@ -77,7 +77,9 @@ export class GL2D {
     if (!e) { e = { t: gl.createTexture(), w, h, o: 0 }; this.tex.set(src, e); this.vives.add(e); e.src = new WeakRef(src); this.stats.textures++; } this.stats.octets += w * h * 5.33 - e.o; e.o = w * h * 5.33; e.v = v; e.w = w; e.h = h; e.vu = this.image; gl.activeTexture(gl.TEXTURE0); this.liees[0] = e; gl.bindTexture(gl.TEXTURE_2D, e.t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.generateMipmap(gl.TEXTURE_2D); return e;
   }
-  balayer(age = 3600) { for (const e of this.vives) if (this.image - e.vu >= age) { this.gl.deleteTexture(e.t); e.mort = true; this.vives.delete(e); const s = e.src.deref(); if (s) this.tex.delete(s); const i = this.liees.indexOf(e); if (i >= 0) this.liees[i] = null; this.stats.textures--; this.stats.octets -= e.o; } }
+  balayer(age = 3600) { for (const e of this.vives) if (this.image - e.vu >= age) this.oublier(e); }
+  oublier(e) { this.gl.deleteTexture(e.t); e.mort = true; this.vives.delete(e); const s = e.src.deref(); if (s) this.tex.delete(s); const i = this.liees.indexOf(e); if (i >= 0) this.liees[i] = null; this.stats.textures--; this.stats.octets -= e.o; }
+  jeter(src) { const e = src && this.tex.get(src); if (!e || e.mort) return; this.envoyer(); this.oublier(e); }
   liberer() { this.balayer(-1); this.cuits.clear(); this.mots.clear(); }
   slot(e) { for (let i = 0; i < this.ns; i++) if (this.slots[i] === e) return i; if (this.ns === SLOTS) this.envoyer(); this.slots[this.ns] = e; return this.ns++; }
   teinte(r, v, b, a) { const k = a; return ((Math.round(a * 255) << 24) | (Math.round(b * k) << 16) | (Math.round(v * k) << 8) | Math.round(r * k)) >>> 0; }

@@ -3,9 +3,10 @@ import * as Son from './audio.js';
 import * as Portail from './portail.js';
 const VRAIS = { ios: '', android: '' }, ESSAI = { ios: '', android: '' };
 const dansApp = !!window.Capacitor?.isNativePlatform?.(), os = window.Capacitor?.getPlatform?.(), local = !dansApp && ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('pubs');
-const CACHE = 'iceberg.videoEssai', lire = (f) => { try { return f(); } catch { return null; } };
-export const enEssai = () => !!lire(() => window.IcebergBords?.essai?.()) || !!lire(() => sessionStorage.getItem(CACHE));
-export function essayer() { if (Portail.actif || !active() || enEssai()) return false; lire(() => sessionStorage.setItem(CACHE, '1')); chargee = echecs = 0; change(); auRepos(); return true; }      // la vraie vidéo déjà prête est oubliée ; le greffon la remplace
+const TESTFLIGHT = false, CACHE = 'iceberg.videoEssai', lire = (f) => { try { return f(); } catch { return null; } };
+const impose = () => TESTFLIGHT || !!lire(() => window.IcebergBords?.essai?.());
+export const enEssai = () => impose() || !!lire(() => localStorage.getItem(CACHE));
+export function essayer() { if (Portail.actif || !active() || impose()) return ''; const oui = !enEssai(); lire(() => (oui ? localStorage.setItem(CACHE, '1') : localStorage.removeItem(CACHE))); chargee = echecs = 0; change(); auRepos(); return oui ? '✓' : '✕'; }      // la vraie vidéo déjà prête est oubliée ; le greffon la remplace
 const greffon = () => (dansApp && window.Capacitor.isPluginAvailable?.('IcebergPubs') ? window.Capacitor.Plugins.IcebergPubs : null), numero = () => (enEssai() ? ESSAI : VRAIS)[os];
 let chargee = 0, charge = false, enCours = 0, passage = 0, dernier = -1e9, echecs = 0, raison = '', minuteur = 0, libre = () => false, change = () => {}, surprise = () => {}, ecoute = false;
 export const active = () => !!local || Portail.videos() || !!(greffon() && numero());      // l'app, ou un site de jeux (portail.js)

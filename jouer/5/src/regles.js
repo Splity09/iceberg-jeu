@@ -17,6 +17,8 @@ export const GLACE = { demiLargeur: 3.6, surface: 1.35, pivot: -1.2 };
 export const BASE = 1;                        // le doudou qui attend déjà sur l'iceberg
 export const DEPART = { rodage: 3, debout: [[0, 1], [50, 2], [75, 3], [100, 4]], dur: [0.22, 0.24], plein: [52, 60], calee: [0.30, 0.40], elan: 0.7, enForme: 90, commune: 30, eveil: [60, 80, 0.7] };      // `elan` : dureté de départ ajoutée à qui est en pleine forme (`enForme` de moyenne) ; `commune` : la forme supposée au défi du jour et aux défis d'amis, la même pour tous ; `eveil` [forme, pleine forme, part] : qui sait jouer a sa première frayeur vers dix secondes au lieu de vingt, parce que sa tour penche plus tôt « trop » (cette part du chemin jusqu'à la lune, voir TOUR.mur). Une seule fois : dès qu'elle est rattrapée, il ne reste que la hauteur. Jamais pour un débutant
 export const deboutPour = (forme) => DEPART.debout.reduce((n, [r, k]) => (forme >= r ? k : n), 1);
+export const SENSATIONS = true && !(typeof location !== 'undefined' && /[?&]sensations=0\b/.test(location.search));
+export const SENS = { ecrase: [.19, .28, .30], tenu: [.040, .058, .075], rebond: 14, vague: [.032, .84], poids: [.80, .90, 1, 1.12, 1.4], etire: .10, sourire: .38, justesse: .30, rechute: 1 };
 export const TEMPS = 60 / 108;                // un temps de la musique : chaque doudou arrive pile sur un temps
 
 export const DEBUT = { jusqua: 5, rates: 3, limite: 0.52, ressort: 1.1, face: 5, rare: 17, invite: 999, averse: 3, glisse: 1.1, poids: 1.5, seuil: 0.22, ecart: 1.1 };      // `averse`, `glisse`, `poids`, `seuil` (voir TOUR), `ecart` (multiplie VAGUE.ecart) : l'histoire de la toute première montée (`novice` dans tour.js) : une petite averse de trois, un gros qui arrive en glissade (m/s) et couche la tour de tout son élan, la baleine qui la sauve. Avant, une averse de six menait tout droit à la baleine : neuf débutants sur dix n'avaient pas eu peur avant 20 s. `rare`, `invite` : dans la toute première partie, rien d'autre que les étoiles, la baleine et la créature avant ce score. Une découverte à la fois
@@ -36,6 +38,8 @@ export const GUIRLANDE = { des: 16, tous: 13, nombre: 4, ecart: 1, large: 1.35, 
 export const INVITES = { des: 12, tous: 5, genres: ['ombrelle', 'presse', 'danseur'] };
 export const CHOIX = { des: 4, premiere: 9, tous: [2, 2], bande: [3, 5], pres: 1, loin: [2.1, 4.0], avant: 0.5, retour: 0.4, suite: 0.12, poids: 8, enPlus: 2, tient: 0.78 };
 export const FACE = { seuil: [0.32, 0.21], entrain: [0.55, 0.72], calee: 0.60, voir: 0.55, bascule: [0.15, 0.65], etage: 8, dur: 0.10, monte: 30, hate: [8, 0.012, 0.5], etoiles: 7, force: 1.70, elan: 0.50, vol: 1.40, vise: 0.45, courbe: 1.5, large: 1.30, boule: 0.70, manches: 2, deborde: 8 };
+export const BOUCLE = { actif: !/[?&]boucle=0/.test(globalThis.location?.search || ''), gros: { glisse: 1.1, force: [1.2, 1.0], tient: [0.3, 0.6] }, copains: { pres: 7, mi: 0.55, par: 2, nuages: 5, pieces: 5 }, relance: { montre: 0.50, repond: 0.70 } };
+export const NET = { actif: !/[?&]net=0/.test(globalThis.location?.search || ''), force: [5, 26], elan: [0.42, 0.80], frein: 0.012, chute: 0.64, seuil: [0.25, 0.08], mur: 2.0, bornes: [0.3, 1.7], dos: [0.8, 1.1], gros: [0.40, 0.65], mou: 7, debut: [0.42, 0.55], casse: 0.22, abat: [4.5, 8], lache: [0.44, 0.16], fouet: 3 };
 export const PERCHE = { sous: 3, min: 10 };
 export const RARES = { des: 6, tous: 20, chances: [.05, .27] };
 

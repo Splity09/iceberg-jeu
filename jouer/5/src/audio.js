@@ -76,6 +76,7 @@ const GAMME = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 export function note(serie, o = {}) { const k = Math.min(GAMME.length - 1, serie - 1); jouer('parfait', { v: .85, r: 2 ** (GAMME[k] / 12), min: 0, ...o }); if (serie >= 4) jouer('accord', { v: Math.min(.7, .22 + serie * .05), r: 2 ** (GAMME[k % 5] / 12), min: 0, delai: .05 }); }
 const PENTA = [0, 2, 4, 7, 9];
 export function noteOla(j) { let d = 15 - j, v = .20 + .38 * Math.max(0, 1 - j / 12); if (d < 0) { d = ((d % 10) + 10) % 10; v = .10; } const o = Math.min(3, d / 5 | 0); jouer('ola' + o, { v, r: 2 ** (PENTA[d - o * 5] / 12), min: .016, pan: (j % 2 ? .25 : -.25) }); }
+export function monter(k, { pile = 0, serie = 0, pan = 0 } = {}) { k = Math.max(0, Math.floor(k) || 0); const d = k < 6 ? 5 + k : 8 + (k - 6) % 3, r = 2 ** ((PENTA[d % 5] + 12 * (d / 5 | 0) - 12) / 12); if (!pile) return void jouer('ola2', { v: .36 - Math.min(9, k) * .012, r, min: 0, pan }); jouer('parfait', { v: .85, r, min: 0, pan }); if (serie >= 4) jouer('accord', { v: Math.min(.7, .22 + serie * .05), r: 2 ** (PENTA[d % 5] / 12), min: 0, delai: .05 }); }
 const alea = (a, b) => a + Math.random() * (b - a);
 export const voix = (rang, o = {}) => jouer(rang === 0 && Math.random() < 0.4 ? 'voix0b' : 'voix' + rang, { v: 0.6, r: alea(0.93, 1.1), min: 0.12, ...o });
 let tu = false;      // coupé exprès (vidéo, app en arrière-plan) : ce n'est pas un appel, on ne rend pas le son tout seul
@@ -86,5 +87,10 @@ export function vibrer(force = 1) {
   const t = performance.now(), f = Math.min(2, force); if (!S.reglages.vibrations || (t - vib.t < 40 && f <= vib.f)) return; vib = { t, f };
   const H = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins.Haptics;
   try { if (H) H.impact({ style: ['LIGHT', 'MEDIUM', 'HEAVY'][Math.min(2, force)] }); else if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([8, 18, 40][Math.min(2, force)]); } catch {}
+}
+export function pile() {
+  const t = performance.now(); if (!S.reglages.vibrations || (t - vib.t < 40 && vib.f > 1)) return; vib = { t: t + 100, f: 1 };
+  const H = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins.Haptics;
+  try { if (H && window.Capacitor.getPlatform?.() === 'android') { H.impact({ style: 'LIGHT' }); setTimeout(() => H.impact({ style: 'LIGHT' }), 95); } else if (H) H.notification({ type: 'SUCCESS' }); else if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([12, 50, 24]); } catch {}
 }
 export function ecouter() { if (!ctx?.createMediaStreamDestination || ctx.state !== 'running') return null; const d = ctx.createMediaStreamDestination(), c = ctx.createDynamicsCompressor(), g = ctx.createGain(); c.threshold.value = -9; c.knee.value = 6; c.ratio.value = 14; c.attack.value = .002; c.release.value = .14; g.gain.value = .86; filtre.connect(c); busE.connect(c); c.connect(g).connect(d); return { flux: d.stream, fin: () => { filtre.disconnect(c); busE.disconnect(c); g.disconnect(); } }; }

@@ -10,10 +10,10 @@ import { persoDe, enTenue, nomPerso, ancreTete, ancreCou, devantChapeau } from '
 let index = null; const calques = {}, enCharge = {};
 const AMPLES = { ptero: .62, pieuvre: .6, panda: .62 };
 const OUVRE = { loutre: [1.15, .085, .065], suricate: [1.15, .075, .030], diplo: [1.05, .135, .035] }, ouvrir = (b) => { const t = Math.max(0, Math.min(1, (b - .1) / .3)); return t * t * (3 - 2 * t); };
-const MI_CLOS = { capybara: .54 };
+const MI_CLOS = { capybara: .54, bradipronto: .56 };
 const POINTU = { rhino: [[0, .005, .098], [0, .085, .088], [0, .160, .068], [0, .225, .050]], bonhomme: [[-.003, .137, .055], [.045, .128, .050], [.093, .114, .034]] };      // la carotte dépasse des lunettes : trois ronds de laine repeints par-dessus
 const EVENTAIL = { kitsune: .045 };      // les sept queues s'ouvrent un peu quand il lève les bras ; les faire tourner montrerait leur envers sombre
-const COUSUS = new Set(['herisson', 'elephant', 'tricera', 'mammouth', 'renne', 'tortue', 'empereur', 'phenix', 'kitsune', 'cerf', 'poney']);
+const COUSUS = new Set(['herisson', 'elephant', 'tricera', 'mammouth', 'renne', 'tortue', 'empereur', 'phenix', 'kitsune', 'cerf', 'poney', 'dragonnet']);
 const ASSIS = ['dos', 'bas', 'brasG', 'brasD', 'tete', 'visage', 'col', 'pan'], BLOC = ['dos', 'tete', 'visage', 'col', 'brasG', 'brasD', 'pan'];
 export async function chargerIndex() { [index, perle] = await Promise.all([fetch(A + 'animaux/index.json').then((r) => r.json()), image('ui/perle.webp')]); for (const p of Object.values(index.persos)) p.y[0] = Math.min(.34, p.y[0] * ECART); }
 export function chargerPerso(nom) {
@@ -24,9 +24,9 @@ const chargerAcc = (n) => { const c = 'acc_' + n; return n && !calques[c] ? (enC
 export const chargerFamille = (rang, tenue) => { const t = enTenue(tenue); return Promise.all([chargerPerso(nomPerso(rang, t)), chargerAcc(t.t), chargerAcc(t.y), chargerAcc(t.c)]); };
 export function garderSeulement(noms) { chauds.clear(); minis.clear(); for (const c of Object.keys(calques)) if (!c.startsWith('acc_') && !noms.some((n) => c.startsWith(n + '_'))) delete calques[c]; for (const n of Object.keys(enCharge)) if (!n.startsWith('acc_') && !noms.includes(n)) delete enCharge[n]; }
 function accessoire(g, nom, d, x, y, k, large, rot = 0) { const im = calques['acc_' + nom], b = index.calques['acc_' + nom]; if (!im || !b) return; const c = large * d * k; g.save(); g.translate(x * d, y * d); if (rot) g.rotate(rot * Math.PI / 180); g.drawImage(im, (b[0] - .5) * c, (b[1] - .5) * c, b[2] * c, b[3] * c); g.restore(); }
-const VERRES = { ski: 'rgba(255,170,60,.34)', coeurs: 'rgba(255,90,140,.26)', visiere: 'rgba(125,240,122,.30)', etoiles: 'rgba(255,220,90,.22)', flamants: 'rgba(255,130,180,.13)' }, MONTURE = { flamants: '#ff7fae', ski: '#e5483f', coeurs: '#ff5f8a', visiere: '#4a4470', etoiles: '#ffcf33', sapins: '#e0a83a', donuts: '#ef86b6', solaires: '#26222f' };
+const VERRES = { ski: 'rgba(255,170,60,.34)', coeurs: 'rgba(255,90,140,.26)', visiere: 'rgba(125,240,122,.30)', etoiles: 'rgba(255,220,90,.22)', flamants: 'rgba(255,130,180,.13)', etoilesdouces: 'rgba(255,190,230,.20)', plongee: 'rgba(120,215,255,.30)' }, MONTURE = { etoilesdouces: '#c39bff', plongee: '#2c3a55', flamants: '#ff7fae', ski: '#e5483f', coeurs: '#ff5f8a', visiere: '#4a4470', etoiles: '#ffcf33', sapins: '#e0a83a', donuts: '#ef86b6', solaires: '#26222f' };
 const SERRE = { sapins: .160, donuts: .176 };      // demi-largeur : une paire se resserre un peu sur les yeux rapprochés, le nez reste libre
-const devant = (y, p) => y === 'sapins' || y === 'flamants' || y === 'solaires' && p.y[1] > .3;      // la pointe des sapins passe devant le bord du chapeau ; la grenouille a les yeux si hauts que ses verres noirs aussi
+const devant = (y, p) => y === 'sapins' || y === 'flamants' || y === 'sourcils' || y === 'solaires' && p.y[1] > .3;      // la pointe des sapins passe devant le bord du chapeau ; la grenouille a les yeux si hauts que ses verres noirs aussi
 const GLISSE = { inquiet: 1, peur: 1 };
 const REFLET = {}, refletDe = (rit) => REFLET[rit] || (() => {      // peint une fois, puis simplement posé ; 160 points = .25 dans le repère de la pièce
   const c = document.createElement('canvas'), g = c.getContext('2d'), u = 640; c.width = c.height = 160; g.translate(80, 80); g.fillStyle = g.strokeStyle = '#fff'; g.lineCap = 'round';
@@ -40,6 +40,7 @@ function reflets(g, ex, ey, k, d, e) {
 const MOUSTACHES = { hibou: [0, -.050], ptero: [0, .078], poussin: [0, .040], phenix: [0, .045], elephant: [0, .075], mammouth: [0, .050] };
 function lunettes(g, nom, p, d, l, e = {}, base = '') {
   if (nom === 'moustache') { const [mx, mz] = MOUSTACHES[base] || [p.b[0], p.b[1] + .036], k = Math.max(.62, Math.min(.95, (p.y[0] - p.y[2] * GRANDS_YEUX) * 5.7)); return accessoire(g, nom, d, mx, -mz, k, .85); }
+  if (nom === 'sourcils') { const [x, y, r] = p.y, k = Math.min(r * 1.50 / .083, x / .150), a = { inquiet: 16, peur: 20, joie: -7 }[e.humeur] || 0, h = y - .030 + (e.humeur === 'joie' ? .010 : 0); for (const s of [-1, 1]) { g.save(); g.scale(s, 1); accessoire(g, nom, d, x, -h, k, .85, a); g.restore(); } return; }      // les gros sourcils du Viking suivent l'humeur, sans monture
   const [ex, ey0, er] = p.y, k0 = er * 1.50 / .083, k = SERRE[nom] ? Math.max(k0 * .87, Math.min(k0, ex / SERRE[nom])) : k0, R = .118 * k * d, noir = nom === 'solaires', but = noir && !e.dort ? GLISSE[e.humeur] || 0 : 0, haut = noir ? e.glisse = e.glisse === undefined ? but : lerp(e.glisse, but, but ? .22 : .09) : 0, ey = ey0 - .016 + .185 * k * haut; g.save();
   if (haut > .01) { g.translate(0, -ey * d); g.scale(1, 1 - .24 * haut); g.translate(0, ey * d); }      // posées sur le front, on les voit de biais
   if (nom === 'cachoeil') { g.strokeStyle = '#33304a'; g.lineWidth = .030 * d; g.lineCap = 'round'; g.beginPath(); g.moveTo(-.405 * l * d, -(ey + .13) * d); g.quadraticCurveTo(-.05 * d, -(ey + .15) * d, ex * d, -ey * d); g.quadraticCurveTo((ex + .1) * d, -(ey + .02) * d, .435 * l * d, -(ey + .05) * d); g.stroke(); accessoire(g, nom, d, ex, -ey, k, .85); }
@@ -75,7 +76,7 @@ function sourcils(g, ex, ey, r, d, e, trait = .26) { if (e.humeur !== 'inquiet' 
 function visage(g, p, d, e, lourd) {
   const [ex, ey0, er] = p.y, ey = ey0 - .016, r = er * d * GRANDS_YEUX, [jx, jy, jr] = p.j; g.save();
   const rose = e.humeur === 'joie' || e.humeur === 'content' ? .62 : .38; for (const s of [-1, 1]) { const x = s * jx * d, y = -jy * d, R = jr * d * 1.6; g.drawImage(joue(rose), x - R, y - R, 2 * R, 2 * R); }
-  for (const s of [-1, 1]) if (lourd) oeilLourd(g, s * ex * d, -ey * d, r, e, s, p.y[3], lourd); else oeil(g, s * ex * d, -ey * d, r, e, s, p.y[3]);      // un quatrième repère : la couleur du fil des yeux fermés, clair sur les taches du panda
+  for (const s of [-1, 1]) if (lourd) oeilLourd(g, s * ex * d, -ey * d, r, e, s, p.y[3], lourd); else oeil(g, s * ex * d, -ey * d, s > 0 ? r * (p.y[4] || 1) : r, e, s, p.y[3]);      // un quatrième repère : la couleur du fil des yeux fermés, clair sur les taches du panda ; un cinquième : l'œil droit plus grand, celui que le vieux nounours a en bouton
   sourcils(g, ex, ey, r, d, e);
   const [bx, by, bl, rire] = p.b, w = bl * d * 1.32 * (rire && e.humeur === 'peur' ? .60 : 1), o = Math.max(e.bouche, e.humeur === 'peur' ? .9 : 0); g.translate(bx * d, -by * d);
   if (w) {
@@ -156,6 +157,7 @@ export function dessinerAnimal(g, rang, tenue, d, e = etatNeutre()) {
   g.restore();
 }
 
+export function cercle(g, x, y, r, a = 1) { if (a <= 0) return; const e = Math.max(3, r * .13); g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(-.5); g.lineCap = 'round'; g.beginPath(); g.ellipse(0, 0, r * 1.06, r * .98, 0, .15, Math.PI * 2 + .02); g.lineWidth = e * 1.9; g.strokeStyle = '#fffaf0'; g.stroke(); g.lineWidth = e; g.strokeStyle = '#d9322a'; g.setLineDash([e * 2.1, e * 1.5]); g.stroke(); g.restore(); }
 export const calme = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };      // le téléphone demande de réduire les animations : l'écran ne tremble plus
 const lerp = (a, b, t) => a + (b - a) * t, borne = (v, a, b) => Math.max(a, Math.min(b, v)), alea = (a, b) => a + Math.random() * (b - a);
 export class Scene {
@@ -165,7 +167,8 @@ export class Scene {
     this.c.width = Math.round(l * this.dpr); this.c.height = Math.round(h * this.dpr); this.efface = true; this.base = Math.min(l / LARGEUR_VUE, h / (this.vueH || 15.2)); this.yEau = h * (this.niveauEau || .745); this.yH = this.yEau - 2.45 * this.base;
   }
   async carte(id) {
-    const [ban] = await Promise.all([image(`cartes/${id}_banquise.webp`), this.fond.carte(id)]); this.banquise = ban; this.amb = AMBIANCE[id]; this.idCarte = id; this.ambiants = [];
+    const vieux = [this.banquise, ...(this.fond.rangs || [])], [ban] = await Promise.all([image(`cartes/${id}_banquise.webp`), this.fond.carte(id)]); this.banquise = ban; for (const x of vieux) if (x !== ban && !this.fond.rangs?.includes(x)) this.g.jeter?.(x);      // 10 Mo par monde quitté, sinon gardés une minute
+    this.amb = AMBIANCE[id]; this.idCarte = id; this.ambiants = [];
     const n = { neige: 46, braises: 40, poussiere: 30, petales: 16, sakura: 34, bonbons: 26, flocons: 44, lucioles: 30 }[this.amb.part] || 0;
     for (let i = 0; i < n; i++) this.ambiants.push({ x: Math.random(), y: Math.random(), z: Math.random(), p: Math.random() * 9 });
   }
@@ -183,11 +186,11 @@ export class Scene {
 
   etatDe(id) { let e = this.vus.get(id); if (!e) { e = { ...etatNeutre(), id, sv: 0, s: 0, prochain: alea(.6, 4), phase: alea(0, 9), joie: 0, peur: 0, retard: [] }; this.vus.set(id, e); } return e; }
   vivre(e, a, dt, { cible, danger = 0, pente = 0, moi = false } = {}) {
-    for (const r of e.retard) { r.t -= dt; if (r.t <= 0) { e.sv += r.f; if (r.joie) e.joie = Math.max(e.joie, r.joie); if (r.ola) e.ola = r.ola; } } if (e.retard.length) e.retard = e.retard.filter((r) => r.t > 0);
-    const n = Math.max(1, Math.ceil(dt / .012)), q = dt / n; for (let i = 0; i < n; i++) { e.sv += (-e.s * 420 - e.sv * 15.5) * q; e.s += e.sv * q; } e.s = borne(e.s, -.20, .30); e.sy = 1 - e.s; e.sx = 1 + e.s * .72;
+    for (const r of e.retard) { r.t -= dt; if (r.t <= 0) { if (r.s) { e.tient = { t: r.d, s: r.s, v: r.v }; e.plisse = true; } else e.sv += r.f; if (r.joie) e.joie = Math.max(e.joie, r.joie); if (r.ola) e.ola = r.ola; } } if (e.retard.length) e.retard = e.retard.filter((r) => r.t > 0);
+    const n = e.tient ? 0 : Math.max(1, Math.ceil(dt / .012)), q = dt / n; if (e.tient) { const w = e.tient; e.s += (w.s - e.s) * (1 - Math.exp(-dt * 75)); e.sv = 0; if ((w.t -= dt) <= 0) { e.tient = null; e.sv = -w.s * w.v; } } for (let i = 0; i < n; i++) { e.sv += (-e.s * 420 - e.sv * 15.5) * q; e.s += e.sv * q; } e.s = borne(e.s, -.20, .30); e.sy = 1 - e.s; e.sx = 1 + e.s * .72;
     e.joie = Math.max(0, e.joie - dt); e.peur = Math.max(0, e.peur - dt); e.choc = Math.max(0, (e.choc || 0) - dt);
     const peur = danger > .78 || e.peur > 0; e.humeur = peur ? 'peur' : e.joie > 0 || e.choc > 0 ? 'joie' : danger > .42 ? 'inquiet' : 'calme';
-    e.prochain -= dt; if (e.prochain < 0) e.prochain = Math.random() < .2 ? .22 : alea(1.4, 4.8); e.cligne = e.prochain < .13 ? Math.sin(e.prochain / .13 * Math.PI) : 0;
+    e.prochain -= dt; if (e.prochain < 0) e.prochain = Math.random() < .2 ? .22 : alea(1.4, 4.8); e.cligne = e.prochain < .13 ? Math.sin(e.prochain / .13 * Math.PI) : 0; if (e.plisse) { if (!e.tient && e.s < .03) e.plisse = false; else e.cligne = Math.max(e.cligne, Math.min(1, e.s * 9)); }
     let rx = 0, ry = 0; if (cible) { const dx = cible.x - a.x, dy = cible.y - a.y, m = Math.hypot(dx, dy) || 1, c = Math.cos(-a.a), z = Math.sin(-a.a); rx = (dx * c - dy * z) / m; ry = (dx * z + dy * c) / m; }
     e.rx = lerp(e.rx, rx, Math.min(1, dt * 9)); e.ry = lerp(e.ry, ry, Math.min(1, dt * 9));
     const agit = peur ? 1 : e.joie > 0 ? .8 : danger * .7 + .06; e.phase += dt * (3 + agit * 19); e.bras = lerp(e.bras, Math.sin(e.phase) * agit * .42 + agit * .55, Math.min(1, dt * 15)); e.vent = Math.sin(this.t * 2.6 + e.id) * .08 - pente * .35;
@@ -197,6 +200,8 @@ export class Scene {
     e.bouche = lerp(e.bouche, e.joie > 0 ? .8 : zen && e.manie === 2 ? .6 : peur ? .9 : 0, Math.min(1, dt * 14));
   }
   onde(ids, force, joie = 0) { ids.forEach((id, i) => { const e = this.etatDe(id); e.retard.push({ t: i * .036, f: force * .84 ** i, joie: joie && i < 9 ? joie : 0 }); }); }
+
+  impact(ids, s, tenu, joie, { vague: [pas, reste], rebond }, poids = 1) { ids.forEach((id, i) => this.etatDe(id).retard.push({ t: i * pas, f: 0, s: Math.max(.012, Math.min(.30, s * (i ? poids : 1) * reste ** i)), d: tenu * (i ? .7 : 1), v: rebond, joie: joie && i < 9 ? joie : 0 })); }
 
   part(p) { if (this.parts.length < 420) this.parts.push({ vx: 0, vy: 0, g: 0, r: .08, vie: 1, t: 0, a: 0, va: 0, f: .98, ...p }); }
   flocons(x, y, n, force = 1) { for (let i = 0; i < n; i++) this.part({ k: 'duvet', x: x + alea(-.5, .5) * force, y: y + alea(0, .12), vx: alea(-2.6, 2.6) * force, vy: alea(.3, 2.2) * force, g: 3.5, r: alea(.05, .15), vie: alea(.4, .9), coul: this.amb.lave ? '#c9a090' : '#fff', f: .94 }); }

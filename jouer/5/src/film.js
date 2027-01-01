@@ -2,7 +2,7 @@ import * as Audio from './audio.js';
 import { aplatir } from './mp4.js';
 const MOTS = 5e6, IMAGES = 400, AVANT = [1.2, 2.2], APRES = .8, RALENTI = .4, LENT = .5, COURT = 4.2, NOM = 1.4;      // 20 Mo ; secondes montrées avant la bascule, au moins et au plus, et après l'arrivée à la mer ; durée et vitesse du ralenti ; un film ne dure pas moins que COURT, quitte à commencer plus tôt ; et il finit sur le nom du jeu, en grand
 let W = null, B = null, O8 = null, scene = null, fond = null, etat = 0;      // etat : 0 rien, 1 on garde, 2 le film est prêt
-let note = false, tete = 0, seuil = 0, a = 0, z = 0, t = 0, der = 0, tB = 0, tL = 0, tF = 0, iP = -1, nappe = 0;      // a..z : images gardées ; tB : tout bascule ; tL : le ralenti commence ; tF : la mer ; iP : l'image de la photo
+let note = false, tete = 0, seuil = 0, a = 0, z = 0, t = 0, der = 0, tB = 0, tL = 0, tF = 0, iP = -1, nappe = 0, isole = false;      // isole : la photo a été dessinée à part (la tour entière), le film la saute ; a..z : images gardées ; tB : tout bascule ; tL : le ralenti commence ; tF : la mer ; iP : l'image de la photo
 const deb = new Float64Array(IMAGES), fin = new Float64Array(IMAGES), quand = new Float64Array(IMAGES), points = new Int32Array(IMAGES), tailles = new Int16Array(IMAGES * 4), nappes = new Uint8Array(IMAGES), vises = new Float32Array(IMAGES * 3);
 const tex = [], bases = [], lues = [1e9, 1e9], lisse = (x) => (x = Math.max(0, Math.min(1, x))) * x * (3 - 2 * x);
 export const oublier = () => { etat = 0; note = false; petite = null; };      // `note` aussi : sinon la carte continuerait d'écrire dans un anneau déjà rendu
@@ -16,7 +16,7 @@ export const vient = () => etat === 1 && tB > 0;      // tout tombe, ou vient de
 export const pret = () => etat === 2 && z - a > 20 && tB > 0 && !scene.g.perdu && !fond.g.perdu;
 export function tic(dt, P, joue, photo) {
   if (etat !== 1) return; if (note) clore(); note = false; if (!joue) return; t += dt; if (P.phase === 'fini' && !tF && (P.arrive && P.pluie || t > tB + 6)) tF = t; if (tF && t > tF + APRES) { etat = 2; return; }
-  if (!photo && t - der < (tB && t < tL + RALENTI + .1 ? 1 / 60 : 1 / 30) - .004) return; note = true; der = t; if (z - a >= IMAGES) jeter(); const i = z % IMAGES; deb[i] = seuil; quand[i] = t; points[i] = Math.max(P.tour.score, P.compte || 0); vises[i * 3 + 2] = 0; if (photo) iP = z;
+  if (!photo && t - der < (tB && t < tL + RALENTI + .1 ? 1 / 60 : 1 / 30) - .004) return; note = true; der = t; if (z - a >= IMAGES) jeter(); const i = z % IMAGES; deb[i] = seuil; quand[i] = t; points[i] = Math.max(P.tour.score, P.compte || 0); vises[i * 3 + 2] = 0; if (photo) { iP = z; isole = !dt; }
 }
 export const viser = (x, y, r) => { if (!note) return; const i = z % IMAGES * 3; vises[i] = x; vises[i + 1] = y; vises[i + 2] = r; };
 function clore() { const i = z++ % IMAGES; fin[i] = seuil = tete; nappes[i] = nappe; nappe = 0; tailles[i * 4] = fond.g.w; tailles[i * 4 + 1] = fond.g.h; tailles[i * 4 + 2] = scene.g.w; tailles[i * 4 + 3] = scene.g.h; }
@@ -58,7 +58,7 @@ const imageA = (s, i = a) => { i = Math.max(a, i); while (i > a && quand[i % IMA
 
 const bruits = Array.from({ length: 300 }, () => ({ t: 0, f: null, a: 0, b: 0 })); let nb = 0;
 const noter = (f) => (x, y) => { if (etat === 1) { const q = bruits[nb++ % 300]; q.t = t; q.f = f; q.a = x; q.b = y; } return f(x, y); };
-export const Son = { ...Audio, jouer: noter(Audio.jouer), note: noter(Audio.note), noteOla: noter(Audio.noteOla), voix: noter(Audio.voix) };
+export const Son = { ...Audio, jouer: noter(Audio.jouer), note: noter(Audio.note), noteOla: noter(Audio.noteOla), monter: noter(Audio.monter), voix: noter(Audio.voix) };
 
 let petite = null; const PENCHE = -5 * Math.PI / 180;
 function vitre(g, l, h) {
@@ -66,7 +66,7 @@ function vitre(g, l, h) {
   gl.bindTexture(gl.TEXTURE_2D, null); gl.bindRenderbuffer(gl.RENDERBUFFER, v.p); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, l, h); gl.bindFramebuffer(gl.FRAMEBUFFER, v.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, v.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, v.p); v.ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); g.tex.set(v.src, { t: v.t, w: l, h, v: 0, o: 0, vu: 0 }); return v;
 }
 export function animer(im, C, dt) {
-  if (!pret() || iP < a) return im.parentNode.classList.remove('vit'); const p = petite || (petite = { u: -.25, i: -1, s: quand[iP % IMAGES] }), s0 = quand[iP % IMAGES], s1 = quand[(z - 1) % IMAGES], D = s1 - s0, k = 2.4; p.u += dt; const vit = p.u > 0 && p.u < D + .45 + D / k; if (vit !== p.vit) im.parentNode.classList.toggle('vit', p.vit = vit); if (p.u > D + D / k + 2.6) p.u = 0; if (p.u < 0 || p.u > D + D / k + .7) return;
+  if (!pret() || iP < a) return im.parentNode.classList.remove('vit'); const p = petite || (petite = { u: isole ? -1.3 : -.25, i: -1, s: quand[iP % IMAGES] }), s0 = quand[iP % IMAGES], s1 = quand[(z - 1) % IMAGES], D = s1 - s0, k = 2.4; p.u += dt; const vit = p.u > 0 && p.u < D + .45 + D / k; if (vit !== p.vit) im.parentNode.classList.toggle('vit', p.vit = vit); if (p.u > D + D / k + 2.6) p.u = 0; if (p.u < 0 || p.u > D + D / k + .7) return;
   const s = p.u < D ? s0 + p.u : Math.max(s0, s1 - Math.max(0, p.u - D - .45) * k), i = s <= s0 ? iP : imageA(s, p.i), G = [fond.g, scene.g], l = Math.min(520, Math.round(im.clientWidth * scene.dpr)), h = Math.round(l * im.height / im.width);
   p.r = (p.r || 0) + dt; if (i !== p.i && (p.i < 0 || p.r > .03)) { p.r = 0; p.i = i; const q = lisse((s - s0 - .1) / (tB + 1.15 - s0)), Q = p.Q || (p.Q = {}); Q.w = C.w; Q.h = C.h; Q.x = C.x + ((1 - C.w) / 2 - C.x) * q; Q.y = C.y + (Math.min(1 - C.h, .575 - .56 * C.h) - C.y) * q; for (const g of G) { const v = vitre(g, l, h); if (!v.ok || !rejouer(g, i, l, h, Q, v.fb)) { oublier(); im.parentNode.classList.remove('vit'); return; } } }
   const r = im.getBoundingClientRect(), A = scene.c.getBoundingClientRect(), c = Math.cos(PENCHE), e = r.width / (im.clientWidth * c + im.clientHeight * -Math.sin(PENCHE));
@@ -93,7 +93,7 @@ export function montrer(dt) {
   if (F.fini) return; F.der += dt; F.nu += dt; const fin = dernier();
   if (F.part) { F.s += dt * (F.vite || (F.s > tL && F.s < tL + RALENTI ? LENT : 1)); while (F.b < nb && bruits[F.b % 300].t <= F.s) { const q = bruits[F.b++ % 300]; q.f(q.a, q.b); } F.fil.style.transform = `scaleX(${Math.min(1, ecoule(F.s) / ecoule(fin))})`; }
   if (F.s > fin + .1) { F.fini = true; try { F.rec.stop(); } catch { return arreter(null); } F.garde = setTimeout(() => { if (G === F) arreter(null); }, 4000); return; }
-  const i = imageA(F.s, F.i), n = i % IMAGES; if (i === F.vu && (F.der < .03 || F.part)) return; F.der = 0;      // tant que la caméra ne tourne pas, on repeint la première image : jamais de début noir
+  let i = imageA(F.s, F.i); if (i === iP && isole) i = Math.max(a, i - 1); const n = i % IMAGES; if (i === F.vu && (F.der < .03 || F.part)) return; F.der = 0;      // tant que la caméra ne tourne pas, on repeint la première image : jamais de début noir
   const w = tailles[n * 4 + 2], h = tailles[n * 4 + 3], q = LARGE / HAUT * h / w, D = F.D || (F.D = {}); D.w = Math.min(1, q); D.h = Math.min(1, 1 / q); D.x = (1 - D.w) / 2; D.y = (1 - D.h) * .62; for (const c of [fond, scene]) if (!rejouer(c.g, i, LARGE, HAUT, D)) return arreter(null); F.i = F.vu = i;
   F.g.drawImage(fond.c, 0, 0, LARGE, HAUT); F.g.drawImage(scene.c, 0, 0, LARGE, HAUT); if (points[n] !== F.n) { if (F.n) F.nu = 0; F.n = points[n]; } const k = n * 3, L = LARGE / D.w; F.score(F.g, F.n, F.nu, Math.max(0, Math.min(1, (F.s - fin + NOM) * 2.6)), vises[k + 2] && { x: (vises[k] - D.x) * L, y: (vises[k + 1] - D.y) * HAUT / D.h, r: vises[k + 2] * L, t: F.s - tB }); if (!F.rec) try { filmer(F); } catch (e) { console.warn(e); arreter(null); }
 }

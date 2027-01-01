@@ -1,4 +1,4 @@
-import { S, sauver, jourISO, CHATS } from './donnees.js';
+import { S, sauver, jourISO, UNS } from './donnees.js';
 import { T, langue } from './textes.js';
 import { feteDuJour } from './fetes.js';
 const K = { pirate: { t: 'tricorne', y: 'cachoeil', c: 'foulard' }, royal: { t: 'couronne', c: 'medaille' }, baron: { t: 'couronne', y: 'monocle', c: 'medaille' }, fete: { t: 'cotillon', y: 'etoiles', c: 'papillon' }, disco: { y: 'etoiles', c: 'papillon' }, hiver: { t: 'bonnet', c: 'echarpe_laine' }, ski: { t: 'bonnet', y: 'ski', c: 'echarpe_laine' }, fleurs: { t: 'fleurs', c: 'collier' }, amour: { t: 'fleurs', y: 'coeurs', c: 'collier' }, espace: { t: 'antennes', c: 'comete' }, astro: { t: 'antennes', y: 'visiere', c: 'comete' }, noel: { t: 'bonnetnoel', c: 'grelot' }, sapin: { t: 'bonnetnoel', y: 'sapins', c: 'grelot' }, gouter: { y: 'donuts', c: 'serviette' }, chef: { t: 'toque', y: 'donuts' }, dj: { t: 'casque', y: 'solaires', c: 'micro' }, chante: { t: 'casque', c: 'micro' } };
@@ -41,5 +41,5 @@ export function ranger(id) { if (S.jour?.id === id) { if (!S.jour.pris) S.hote =
 function noterFete(x) { const j = S.jour?.id === x.id ? new Date(S.jour.d + 'T12:00') : new Date(), f = feteDuJour(j), an = f?.id === x.fete ? f.an : j.getFullYear(), L = S.fetes[x.id] || []; if (!L.includes(an)) S.fetes[x.id] = [...L, an]; }
 const tenue = () => JSON.stringify([S.familles[0], S.look]);
 export const installer = (id) => { S.hote = { id, q: tenue() }; sauver(); };
-export const hote = () => { if (!S.hote || S.hote.q !== tenue()) return null; const r = CHATS.findIndex((c) => c.id === S.hote.id); return r < 0 ? vedette(S.hote.id) : { id: S.hote.id, rang: r, look: { f: 'chats', ...S.look } }; };
+export const hote = () => { if (!S.hote || S.hote.q !== tenue()) return null; const f = Object.keys(UNS).find((k) => UNS[k].some((c) => c.id === S.hote.id)); return !f ? vedette(S.hote.id) : { id: S.hote.id, rang: UNS[f].findIndex((c) => c.id === S.hote.id), look: { f, ...S.look } }; };
 export const enTour = (rang) => { const L = TOUS.filter((x) => x.rang === rang && prises(x)); return L.length ? [L[Math.floor(Math.random() * L.length)].look] : []; };

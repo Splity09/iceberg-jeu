@@ -15,7 +15,7 @@ export const EMOJIS = ['😂', '❤️', '🔥', '👏', '😱', '😭', '😎',
 export const LONG = 8, MOT = 1000, PHRASES = 50, DONS = [50, 100, 250, 500, 1000];
 const JOUR_DON = 1000, JOUR_RECU = 3000, COLIS = [20, 60], TAILLE = 8000, ECHANGE = 1000, DELAI = 8000, VIEUX = 14 * 864e5, DONNES = 20, COLIS_MAX = 3, MOTS = 40, SOUVENIR = 60;
 const objet = (id) => [...CARTES, ...TENUES, ...SKINS, ...KITS].find((x) => x.id === id && x.pieces);
-export const catalogue = () => [...KITS, ...TENUES, ...SKINS, ...CARTES].filter((x) => x.pieces).sort((a, b) => a.pieces - b.pieces);
+export const catalogue = () => [...KITS, ...TENUES, ...SKINS, ...CARTES].filter((x) => x.pieces && (x.produit || x.pubs)).sort((a, b) => a.pieces - b.pieces);
 
 const neuf = () => ({ tag: '~' + hasard(), moi: '', avatar: '0copains', encaisses: {}, recu: { jour: '', n: 0 }, colisRecus: {}, offert: { jour: '', par: {} }, colis: {}, envois: [], echos: [], coups: {}, gardes: {}, lus: {}, vus: {}, alias: {}, retires: [], fetes: [], histo: {}, faits: {}, heures: {} });
 const hasard = () => Math.random().toString(36).slice(2, 9), obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), liste = (L, n) => (Array.isArray(L) ? L.slice(-n) : []);
@@ -55,7 +55,7 @@ function ecrire(D, ami) {
   let t = JSON.stringify(o); while (t.length > TAILLE && o.m.length) { o.m.shift(); t = JSON.stringify(o); } return t;
 }
 
-const E = { charge: false, lu: false, panne: false, sorti: false, restreint: false, muet: false, manque: false, amis: [], parties: [], fils: [] }, ecoutes = [];
+const E = { lus: '', charge: false, lu: false, panne: false, sorti: false, restreint: false, muet: false, manque: false, amis: [], parties: [], fils: [] }, ecoutes = [];
 export const etat = E;
 export const quand = (f) => { ecoutes.push(f); }; const dire = () => { for (const f of ecoutes) try { f(); } catch (e) { console.error(e); } };
 export function net(nom) { const t = String(nom ?? '').replace(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim(), L = globalThis.Intl?.Segmenter ? [...new Intl.Segmenter().segment(t)].map((s) => s.segment.slice(0, 16)) : [...t]; return L.length > 24 ? L.slice(0, 23).join('') + '…' : t || '?'; }
@@ -154,7 +154,7 @@ export function reprendre() { if (essais) { essais = 0; amisLus = 0; rafraichir(
 function compte(id) { const m = M(); if (m.moi && m.moi !== id) Object.assign(m, { histo: {}, heures: {}, lus: {}, vus: {}, faits: {}, coups: {}, gardes: {}, echos: [], envois: m.envois.filter((e) => e.paye) }); m.moi = id; }
 async function tourner() {
   const g = G(); if (!g || !connecte()) { E.charge = true; dire(); return false; } lance = Date.now();
-  try { const [a, p] = await Promise.all([Date.now() - amisLus < 6e4 ? null : vite(g.amis()).then((a) => { E.restreint = !!a.restreint; E.muet = !!a.muet; return a; }).catch((e) => { if (code(e) === 'interdit') E.restreint = true; return null; }), vite(g.parties())]), id = [p?.moi, a?.moi].find((x) => mot(x)); if (id) compte(id); if (a) { amisLus = Date.now(); E.restreint = !!a.restreint; E.muet = !!a.muet; } if (a) E.amis = liste(a.amis, 200).filter((x) => x && mot(x.id)).map((x) => ({ id: x.id, nom: net(x.nom), n: ent(x.n, 0, 9999) || 0 })); const lues = propres(p); E.manque = p?.manque > 0; E.parties = E.manque ? [...lues, ...E.parties.filter((q) => lues.every((x) => x.id !== q.id))] : lues; E.panne = false; E.lu = true; }      // `manque` : des parties qu'Apple n'a pas su lire ; on garde ce qu'on en savait
+  try { const [a, p] = await Promise.all([Date.now() - amisLus < 6e4 ? null : vite(g.amis()).then((a) => { E.restreint = !!a.restreint; E.muet = !!a.muet; return a; }).catch((e) => { if (code(e) === 'interdit') E.restreint = true; return null; }), vite(g.parties())]), id = [p?.moi, a?.moi].find((x) => mot(x)); if (id) compte(id); if (a) { amisLus = Date.now(); E.restreint = !!a.restreint; E.muet = !!a.muet; } if (a) E.amis = liste(a.amis, 200).filter((x) => x && mot(x.id)).map((x) => ({ id: x.id, nom: net(x.nom), n: ent(x.n, 0, 9999) || 0 })), E.lus = !E.restreint && id ? id : ''; const lues = propres(p); E.manque = p?.manque > 0; E.parties = E.manque ? [...lues, ...E.parties.filter((q) => lues.every((x) => x.id !== q.id))] : lues; E.panne = false; E.lu = true; }      // `manque` : des parties qu'Apple n'a pas su lire ; on garde ce qu'on en savait
   catch (e) { E.sorti = code(e) === 'deconnecte'; if (code(e) === 'interdit') E.restreint = true; E.panne = !E.sorti; E.charge = true; dire(); if (E.panne) plusTard(); return false; }
   E.charge = true; relire(); dire(); let rate = false; const m = M();
   rembourser(m.envois.filter((e) => Date.now() - e.q.t > VIEUX * (E.manque ? 2 : 1)));      // quatorze jours sans pouvoir partir, même si l'ami a disparu de la liste d'Apple

@@ -33,7 +33,8 @@ export const neuf = () => !!B && A.disponible() && !A.etat.restreint && A.nouvea
 export function ouvrir() { if (A.connecte() && !A.etat.restreint) liste(); else porte(); }
 function porte() {
   const x = X(), non = A.connecte() && A.etat.restreint;
-  const n = B.panneau(x.titre, `<div class="porteA"><canvas data-groupe='{"f":"copains"}' data-humeur="joie"></canvas><p>${non ? x.restreint : x.porte}</p>${non ? '' : `<div class="boutons">${B.bouton('entrer', x.connecter)}</div>`}</div>`, {
+  const n = B.panneau(x.titre, `<div class="porteA"><canvas data-groupe='{"f":"copains"}' data-humeur="joie"></canvas><p>${non ? x.restreint : x.porte}</p>${non ? '' : `<div class="boutons">${B.bouton('entrer', x.connecter)}</div>`}</div>${B.invitations?.ligne() || ''}`, {
+    invitations: () => B.invitations.depuisAmis(),
     entrer: async (_, b) => { b.disabled = true; const ok = await A.entrer(); b.disabled = false; if (!n.isConnected) return; if (ok) ouvrir(); else B.toast(T.sansCentre); },
   }); n.classList.add('amis');
 }
@@ -43,7 +44,8 @@ function ligne(f) {
   return `<div class="fiche ami"><button class="qui" data-a="voir" data-v="${i}" aria-label="${nom}. ${moi + lui ? h(x.gains(moi, lui, f.nom)) : f.record ? x.record(f.record) : ''}${f.nouveau ? `. ${x.neuf}` : ''}${f.fil.length ? `. ${h(apercu(f.fil.at(-1)))}` : ''}"><span class="av">${tete(f.avatar, f.action === 'jouer' ? 'joie' : 'calme')}</span>${f.nouveau ? '<i class="neufA"></i>' : ''}<span class="milieu"><b class="nom">${nom}</b><small>${moi + lui ? `<i>${moi} – ${lui}</i>` : f.record && !f.fil.length ? `<i>${I.couronne}${f.record}</i>` : ''}${f.fil.length ? `<span class="motA${f.nouveau ? ' neuf' : ''}">${h(apercu(f.fil.at(-1)))}</span>` : ''}</small></span></button>${joue ? `<button class="puce ${joue}" data-a="jouer" data-v="${i}" aria-label="${x[f.action]}, ${nom}">${x[f.action]}</button>` : `<span class="attend">${f.action === 'attente' ? x.attente : ''}</span>`}</div>`;
 }
 function liste() {
-  const x = X(), n = B.panneau(x.titre, '<div class="enTeteA"></div><div class="lignesA"></div><div class="finA"></div>', {
+  const x = X(), n = B.panneau(x.titre, '<div class="enTeteA"></div><div class="invitA"></div><div class="lignesA"></div><div class="finA"></div>', {
+    invitations: () => B.invitations.depuisAmis(),
     doudou: choisirDoudou, voir, jouer, reessayer: () => { A.etat.charge = false; A.etat.panne = false; maj(); A.rafraichir(); }, remettre: () => A.remettre(),
     ajouter: async () => { const r = await A.ajouter(); if (r !== 'ok') dire(r); },
     inviter: async (_, b) => { b.disabled = true; const r = await A.inviter(); b.disabled = false; if (r === 'parti') B.toast(x.envoye); else if (r === 'refus') dire(r); else if (r !== 'annule') voir(r); },
@@ -52,6 +54,7 @@ function liste() {
 function majListe(n) {
   const x = X(), E = A.etat, L = E.fils;
   accorder(q('.enTeteA', n), [`<div class="moiA"><button class="av" data-a="doudou" aria-label="${x.doudou}">${tete(A.avatar(), 'joie')}<i>${I.echange}</i></button><div class="boutons">${B.bouton('ajouter', x.ajouter, 'clair petit')}${B.bouton('inviter', x.inviter, 'clair petit')}</div></div>`]);
+  accorder(q('.invitA', n), [B.invitations?.ligne()]);
   accorder(q('.lignesA', n), L.length ? L.map(ligne) : [`<p class="note grande" role="status">${E.panne ? x.panne : !E.charge || !E.lu ? x.cherche : x.vide}</p>`, E.charge && E.panne && `<div class="boutons">${B.bouton('reessayer', x.reessayer, 'clair petit')}</div>`]);
   accorder(q('.finA', n), [A.retires() && `<button class="lien" data-a="remettre">${x.remettre}</button>`]);
 }

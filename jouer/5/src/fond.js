@@ -4,8 +4,10 @@ import { bonbons } from './bonbons.js';
 import { noel } from './noel.js';
 import { foire } from './foire.js';
 import { jurassique } from './jurassique.js';
+import { lanternes } from './lanternes.js';
+import { chambre } from './chambre.js';
 import { IMAGES_CIEL, arche, decalageCiel, feuilles, lune, objets, preparer } from './ciel.js';
-const MONDES = { sakura, noel, bonbons, foire, jurassique };
+const MONDES = { sakura, noel, bonbons, foire, jurassique, lanternes, chambre };
 const A = new URL('../assets/', import.meta.url).href;
 const paquets = globalThis.KOALASKA_PORTAIL?.paquets ? new Map() : null;
 function ouvrirPaquet(nom) { let p = paquets.get(nom); if (!p) { p = fetch(`${A}animaux/${nom}.pack`).then((r) => { if (!r.ok) throw new Error(nom); return r.arrayBuffer(); }).then((b) => { const n = new DataView(b).getUint32(0, true), L = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); return new Map(L.map(([c, de, a]) => [c, new Blob([new Uint8Array(b, 4 + n + de, a)], { type: 'image/webp' })])); }); paquets.set(nom, p); p.catch(() => {}).then(() => setTimeout(() => paquets.delete(nom), 4000)); } return p; }
@@ -15,13 +17,16 @@ const parFichier = async (u) => { const r = await fetch(plein(u)); if (!r.ok) th
 let ouvrier = null, pret = false, numero = 0; const cours = new Map();
 try { ouvrier = new Worker(new URL('./decodeur.js', import.meta.url)); ouvrier.onmessage = ({ data: { n, im } }) => { if (!n) { pret = !!im; im?.close(); return; } const q = cours.get(n); cours.delete(n); if (!q) return im?.close(); im ? q.ok(im) : q.ko(); }; ouvrier.onerror = () => { pret = false; ouvrier = null; for (const q of cours.values()) q.ko(); cours.clear(); }; ouvrier.postMessage({ n: 0, u: A + 'ui/perle.webp' }); } catch { ouvrier = null; }
 const parOuvrier = (u) => new Promise((ok, ko) => { if (!pret || !ouvrier) return ko(); const n = ++numero; cours.set(n, { ok, ko }); setTimeout(() => { if (cours.delete(n)) ko(); }, 4000); ouvrier.postMessage({ n, u: plein(u) }); });
-export const image = async (u) => { const a = await adresse(u); if (!a) return decoder(u); try { return await decoder(a); } finally { URL.revokeObjectURL(a); } };
+const lire = async (u) => { const a = await adresse(u); if (!a) return decoder(u); try { return await decoder(a); } finally { URL.revokeObjectURL(a); } };
+let gardees = null; export const partager = (oui) => { gardees = oui ? gardees || new Map() : null; };
+export const image = (u) => { const m = gardees; if (!m || !/^(cartes|vie)\//.test(u)) return lire(u); if (!m.has(u)) { const q = lire(u); m.set(u, q); q.catch(() => m.delete(u)); } return m.get(u); };
 const plein = (u) => (u.startsWith('blob:') ? u : A + u), decoder = async (u) => { if (window.createImageBitmap) { try { return await parOuvrier(u); } catch {} try { return await parFichier(u); } catch {} } return parBalise(u); };
 const temoins = [];
 export async function poserTemoins() { if (temoins.length) return temoins; try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); temoins.push(c, await image('ui/perle.webp')); if (imagesVides()) temoins.length = 0; } catch { temoins.length = 0; } return temoins; }
 export function imagesVides() { if (!temoins.length) return false; const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return false; return temoins.some((i) => { g.clearRect(0, 0, 4, 4); try { g.drawImage(i, i.width * .4, i.height * .4, i.width * .2, i.height * .2, 0, 0, 4, 4); } catch { return true; } return g.getImageData(1, 1, 1, 1).data[3] < 128; }); }
 const attente = [];
 export const plusTard = (f, fond = false) => { attente.push([f, fond]); };
+export const enAttente = () => attente.length > 0, aPart = (L = []) => { const q = attente.splice(0); attente.push(...L); return q; };      // la fiche d'un article dessine sur d'autres toiles : la file du jeu attend son retour
 export function avancer(gs, gf) { if (attente[0]?.[1] && !gf) return; const q = attente.shift(); if (!q) return; const f = q[0], g = q[1] ? gf : gs; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(0, 0, 2, 2); g.clip(); g.globalAlpha = .01; g.imageSmoothingQuality = 'high'; try { f(g); } catch (e) { console.warn(e); } g.restore(); }
 const envoyer = (i, w) => plusTard((g) => g.drawImage(i, 0, 0, w, w * i.height / i.width), true);
 export const AMBIANCE = {
@@ -37,6 +42,8 @@ export const AMBIANCE = {
   lagon: { n: '#fff6e4', mer: ['#dff9ea', '#a4eedd', '#66d9d2', '#3cc2c8'], sous: ['#54dcd4', '#1b7a96'], part: 'petales', lum: { cle: '#ffeaa0', froid: '#0f5f8a', src: [-.34, .92], force: .85 } },
   bonbons: { n: '#ffffff', mer: ['#ffd9d4', '#ffbfcb', '#ffa8bf', '#ff95b3'], ecume: ['#fff1e4', '#ffe2e2', '#ffd0da', '#ffbccd'], sous: ['#ffb39c', '#6a2a78'], voile: [.06, .14, .55], part: 'bonbons', lum: { cle: '#fff0c4', froid: '#8a3a8c', src: [.22, 1.08], force: .75 } },
   jurassique: { n: '#f6f7dc', mer: ['#e2f2b2', '#a8e0ac', '#62c6a2', '#33a88e'], sous: ['#43b697', '#0f4f52'], part: 'lucioles', lum: { cle: '#ffe59a', froid: '#0f4a4a', src: [.065, .60], force: .62 } },
+  lanternes: { n: '#2f7478', mer: ['#2f7078', '#165463', '#0d4051', '#0a3345'], ecume: ['#4a8f8a', '#1f6a76', '#124e60', '#0d3e50'], sous: ['#1a6470', '#06212c'], part: 'poussiere', poudre: '#ffce7c', lum: { cle: '#ffa050', froid: '#08303c', src: [0, .10], force: .62 } },
+  chambre: { n: '#d6c6e2', mer: ['#c7d8f4', '#a9c2ec', '#7f9fdc', '#5c80cb'], ecume: ['#cfd4f2', '#e2bcc8', '#9cb2ea', '#7294da'], sous: ['#7396de', '#1f2a64'], part: 'poussiere', poudre: '#ffdca6', lum: { cle: '#ffb866', froid: '#2a2c74', src: [-.395, .245], force: .72 } },
   volcan: { n: '#7a3038', mer: ['#ffb255', '#f07a30', '#c24a2a', '#e2622a'], sous: ['#c83a18', '#3a1220'], lave: 1, part: 'braises', lum: { cle: '#ff7a2a', froid: '#1c0a24', src: [-.26, .60], force: 1 } },
   lune: { n: '#a98be6', mer: ['#cfaaff', '#a685ee', '#7f60d2', '#7a5ad8'], sous: ['#8a62e0', '#2e1c74'], part: 'poussiere', lum: { cle: '#ffb8ff', froid: '#160c4a', src: [.0, .22], force: .8 } },
 };
@@ -56,6 +63,8 @@ const SCENES = {
   lagon: { ciel: CIEL([['soleil', .16, .33, .24, 0], ['mouette', .6, .60, .10, -.02]]) },
   bonbons: { ciel: [['abeille', .22, .60, .125, .020], ['chantilly1', 0, .45, .42, .0065], ['chantilly3', .55, .54, .22, .0036], ['chantilly2', .92, .37, .30, .0052], ['chantilly3', 1.25, .60, .19, .0028]] },      // la sucette-soleil est pendue par bonbons.js (haut), devant tous les nuages
   jurassique: { ciel: [['pterocorps', .30, .40, .24, .030], ['pterocorps', .85, .60, .17, -.022]] },      // le reste vit dans jurassique.js : promenade, cascade, nid, fumée
+  lanternes: { ciel: [] },
+  chambre: { ciel: [] },      // tout vit dans chambre.js : la veilleuse, le train, le mobile, les rideaux, le mouton de poussière
   volcan: { ciel: CIEL([], 3) },
   lune: { ciel: CIEL([['etoile', .10, .28, .08, 0], ['etoile', .50, .36, .055, 0], ['etoile', .93, .30, .07, 0]], 0) },
 };
@@ -71,6 +80,7 @@ export class Fond {
   async carte(id) {
     const s = SCENES[id], a = AMBIANCE[id], vus = [...new Set(s.ciel.map((x) => x[0]).concat('vague', MONDES[id]?.images || [], s.ciel.some((x) => x[0] === 'soleil') ? ['rayons'] : [], IMAGES_CIEL.filter((n) => !MONDES[id]?.sans?.includes(n))))];
     const [plans] = await Promise.all([Promise.all(['ciel', 'loin', 'pres', 'mer'].map((p) => image(`cartes/${id}_${p}.webp`))), ...vus.map(async (n) => { if (!this.brut[n]) try { this.brut[n] = await image(`vie/${n}.webp`); } catch {} })]);
+    if (this.parti) return;      // la fiche s'est refermée pendant la lecture : rien à préparer
     for (const n of Object.keys(this.brut)) if (!vus.includes(n)) delete this.brut[n];
     this.g.liberer?.(); this.arcs = null;      // le ciel qu'on quitte rend sa mémoire tout de suite : 80 Mo par ciel, sinon
     this.plans = plans; this.a = a; this.id = id; this.nappe = 0; this.im = {}; this.om = {};
@@ -89,7 +99,7 @@ export class Fond {
     if (arc && milieu > arc * .35 && !this.arcs) { const A = this.arcs = {}; for (const n of ['arcenciel', 'arcencielveil']) image(`vie/${n}.webp`).then((i) => { envoyer(i, l * Math.min(2, devicePixelRatio || 1)); A[n] = i; }).catch(() => {}); }
     const V = this.loin, e = V?.e || 0, mele = (a, b) => a + (b - a) * e, yE = V ? V.mer : yE0 + alt, yF = yE - h * .085, yH = mele(yH0 + alt * .52, yF), dessous = yH < h + l * .6, mare = yE < h + 30, g = this.g, nu = this.nu, d = Math.min(2, devicePixelRatio || 1) * this.qualite, w = Math.round(l * d), hh = Math.round(h * d); if (this.c.width !== w || this.c.height !== hh) { this.c.width = w; this.c.height = hh; }
     if (!this.plans) return; const [ciel, loin, pres, mer] = this.plans, a = this.a, L = a.lum, dessus = 40; g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingQuality = 'high';
-    let W = l * 1.10, H = W * ciel.height / ciel.width; const k = Math.max(1, (yH0 + dessus) / (H * .965)), dc = decalageCiel(montee); W *= k; H *= k; const yT0 = yH0 - H * .965 + dc, y1 = mele(yT0 + 26, Math.min(h * .60, yE - (yE - (V?.cime || 0)) * 23 / (V?.haut || 23))), yT = Math.min(mele(yT0, yF - H * .965), y1 - 26); if (V) H = Math.max(H, Math.min(h, yH) - yT + 4); if (yT + H > 0 && yT < h) g.drawImage(ciel, l / 2 - W / 2 + dx * l * .25, yT, W, H); if (nu && dc > 0) { const q = mele(1, Math.max(.24, Math.min(1, 24 / (V?.haut || 24)))); g.save(); g.scale(1, q); feuilles(this, g, this.id, l, h / q, y1 / q, dx); g.restore(); }
+    let W = l * 1.10, H = W * ciel.height / ciel.width; const k = Math.max(1, (yH0 + dessus) / (H * .965)), dc = decalageCiel(montee); W *= k; H *= k; const yT0 = yH0 - H * .965 + dc, y1 = mele(yT0 + 26, Math.min(h * .60, yE - (yE - (V?.cime || 0)) * 23 / (V?.haut || 23))), yT = Math.min(mele(yT0, yF - H * .965), y1 - 26); if (V) H = Math.max(H, Math.min(h, yH) - yT + 4); if (yT + H > 0 && yT < h) g.drawImage(ciel, l / 2 - W / 2 + dx * l * .25, yT, W, H); this.monde?.mur?.(this, g, t, l, h, yH, z, dx, [l / 2 - W / 2 + dx * l * .25, yT, W, H]); if (nu && dc > 0) { const q = mele(1, Math.max(.24, Math.min(1, 24 / (V?.haut || 24)))); g.save(); g.scale(1, q); feuilles(this, g, this.id, l, h / q, y1 / q, dx); g.restore(); }
     const sx = l * (.5 + L.src[0]) + dx * l * .25, sy = yH - L.src[1] * l * z; if (a.aurore && yH < h * 1.9) { g.save(); g.translate(0, yH - yH0); this.aurore(g, t, l, yH0); g.restore(); }
     if (sy < h + l) this.eclat(g, t, sx, sy, l, L, .55); if (yH < h * 1.7) { this.large = h < l * 1.2 ? 0 : Math.max(0, Math.min(1, (yH0 / h - .40) / .08)); this.astres(g, t, l, yH, yH0); }
     const repere = (y0, y, k, la, f) => { const q = mele(1, k); g.save(); g.translate(l / 2, mele(y0, y)); g.scale(q, q); g.translate(-l / 2, -y0); f(mele(milieu, la)); g.restore(); };
@@ -97,11 +107,11 @@ export class Fond {
       objets(this, g, t, l, h, s, milieu, false); if (V && V.haut > but) repere(h * .30, Math.min(V.lune, h * .42), .42, but, (m) => lune(this, g, t, l, h, s, m, but)); else lune(this, g, t, l, h, s, milieu, but);
       if (V && V.haut > arc) repere(h * .5, Math.min(V.arc, h * .60), .55, arc, (m) => arche(this, g, t, l, h, s, m, arc)); else arche(this, g, t, l, h, s, milieu, arc); objets(this, g, t, l, h, s, milieu, true); if (e < .2) this.monde?.hauteur?.(this, g, t, l, h, s, milieu, but, 1 - e * 5); if (!dessous) return;
     }
-    if (!nu) this.monde?.haut?.(this, g, t, l, yH, yH);
+    if (!nu) this.monde?.haut?.(this, g, t, l, yH, yH, milieu, s);
     const plan = (im, larg, base, p) => { const iw = l * larg * z, ih = iw * im.height / im.width; g.drawImage(im, l / 2 - iw / 2 + dx * l * p - (im === pres && this.id === 'lune' ? Math.min(iw * .03, Math.max(0, (iw - l) / 2 + dx * l * p)) : 0), yH - ih * (1 - base), iw, ih); };      // la fusée de la lune, tout au bord, reste entière
     plan(loin, 1.14 / z ** .5, .036, .55); this.monde?.relief?.(this, g, t, l, yH, z, dx); let v = g.createLinearGradient(0, yH - l * .42, 0, yH); v.addColorStop(0, rgba(L.cle, 0)); v.addColorStop(1, rgba(L.cle, .30 * L.force)); g.fillStyle = v; g.fillRect(0, yH - l * .42, l, l * .42); plan(pres, 1.12 / z ** .5, .070, .9); this.monde?.devant?.(this, g, t, l, yH, z, dx); if (yH > h + l * .12 && this.id !== 'lagon') return;      // plus de mer à l'écran
     v = g.createLinearGradient(0, yH, 0, yE); a.mer.forEach((c, i) => v.addColorStop(i / 3, c)); g.fillStyle = v; g.fillRect(0, yH - 1, l, yE - yH + 30); this.monde?.rive?.(this, g, t, l, yH, yE, z);
-    for (let i = 0; i < 4; i++) { const y = yH + (yE - yH) * [.10, .34, .64, .97][i]; if (y < h + 60) this.vagues(g, t, -4, l + 4, y, l * (.34 + .15 * i) * z ** .5, l, i % 2 ? -1 : 1, 1, i, .5 + .35 * i); if (!nu) this.monde?.rang?.(this, g, i, t, l, yH, yE, sx, z); }
+    for (let i = 0; i < 4; i++) { const y = yH + (yE - yH) * [.10, .34, .64, .97][i]; if (y < h + 60) this.vagues(g, t, -4, l + 4, y, l * (.34 + .15 * i) * z ** .5, l, i % 2 ? -1 : 1, 1, i, .5 + .35 * i); if (!nu || this.monde?.vif) this.monde?.rang?.(this, g, i, t, l, yH, yE, sx, z); }
     if (!nu) { this.reflets(g, t, sx, l, yH, yE, L); this.monde?.eau?.(this, g, t, l, yH, yE); }
     v = g.createLinearGradient(0, yH, 0, yE); v.addColorStop(0, rgba(L.cle, .42 * L.force)); v.addColorStop(.7, rgba(L.cle, 0)); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5; g.fillStyle = v; g.fillRect(0, yH, l, yE - yH); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     if (!mare) return; const mw = Math.max(l * 1.08, (h - yE + 20) * mer.width / mer.height); g.drawImage(mer, l / 2 - mw / 2 + dx * l * .5, yE + 2, mw, mele(mw * mer.height / mer.width, Math.max(60, h - yE + 20))); if (nu) return;

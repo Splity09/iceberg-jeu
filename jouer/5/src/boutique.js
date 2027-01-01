@@ -41,16 +41,16 @@ async function synchroniser(neuf = {}) {      // `neuf` : ce qui avait été pay
   const ids = [...new Set(miens.filter(valable).map((t) => t.productIdentifier))];
   const rendus = miens.filter((t) => t.revocationDate).map((t) => t.productIdentifier).filter((i) => !ids.includes(i));
   if (rendus.some((i) => S.achats.includes(i) || !S.rendus.includes(i))) { S.achats = S.achats.filter((i) => !rendus.includes(i)); S.rendus = [...new Set([...S.rendus, ...rendus])]; sauver(); }
-  for (const i of ids) crediter(i);
+  for (const i of ids) if (crediter(i)) { S.habitue = 1; sauver(); neuf.article = true; }      // le jeu réinstallé : ce qui était payé revient, on le dit, et la boutique s'ouvre tout de suite
   return ids.length;
 }
-export async function acheter(x) {
-  if (occupe && Date.now() - occupe < 180000) return 'occupe'; occupe = Date.now(); achete = x.produit; try { return await payer(x); } finally { occupe = 0; achete = ''; if (tard) { setTimeout(changer, 0, tard); tard = null; } }
+export async function acheter(x, la = () => true) {
+  if (occupe && Date.now() - occupe < 180000) return 'occupe'; occupe = Date.now(); achete = x.produit; try { return await payer(x, la); } finally { occupe = 0; achete = ''; if (tard) { setTimeout(changer, 0, tard); tard = null; } }
 }
-async function payer(x) {
+async function payer(x, la) {
   if (enTest) { await new Promise((r) => setTimeout(r, 500)); if (bourse(x.produit)) livrer(x, `essai${Date.now()}`); else crediter(x.produit); return 'ok'; }
   const N = natif(); if (!N) return 'indispo';
-  if (!prix[x.produit]) { let tard = false; await Promise.race([demarrer((a) => { if (tard) changer(a); }, false), new Promise((ok) => setTimeout(() => { tard = true; ok(); }, 6000))]); if (!prix[x.produit]) return 'indispo'; }
+  if (!prix[x.produit]) { let tard = false; await Promise.race([demarrer((a) => { if (tard) changer(a); }, false), new Promise((ok) => setTimeout(() => { tard = true; ok(); }, 6000))]); if (!prix[x.produit]) { if (!pret) return 'indispo'; setTimeout(changer, 0); return 'absent'; } if (!la()) return 'annule'; }
   const avant = S.livrees.length;
   try {
     const t = await N.purchaseProduct({ productIdentifier: x.produit, productType: 'inapp', quantity: 1, isConsumable: false, autoAcknowledgePurchases: false });
